@@ -56,9 +56,15 @@ def create_refresh_token(user_id:int,sid:str)->str:
 
 async def decode_token_r(token:str,db:Session)->dict:
     try:
-        payload = jwt.decode(token,settings.SECRET_KEY,algorithms=settings.ALGORITHM)
+        payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
     except ExpiredSignatureError:
-        logger.warning(f"Refresh token of user : {payload["sub"]} : session_id : {payload["sid"]} : iat : {payload["iat"]} : exp : {payload["exp"]} jti : {payload["jti"]} is expired")
+        expired_payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)
         raise HTTPException(
             status_code = 401, detail = "Invalid or Expired Token"
         )
@@ -69,13 +75,19 @@ async def decode_token_r(token:str,db:Session)->dict:
         )
     
     if payload["type"] != "refresh":
-        logger.warning(f"Invalid token type of user : {payload["sub"]} : session_id : {payload["sid"]} jti : {payload["jit"]}")
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is invalid",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)        
         raise HTTPException(status_code=400,detail="Invalid token")
     
     query = await db.execute(select(UserSession).where(UserSession.session_id==payload["sid"]))
     store = query.scalar_one_or_none()
     check = UserSessionModel.model_validate(store)
     if check is None:
+        logger.warning(f"User")
         raise HTTPException(status_code=404,detail="Session not found")
     
     curr_time = current_time()
@@ -96,9 +108,9 @@ def decode_token(token:str)->dict:
         raise HTTPException(status_code=401,detail="Invalid or Expired token")
     except JWTError:
         raise HTTPException(status_code=401,detail="Invalid or Expired token")
-    
+
     if payload["type"] != "access":
-        raise HTTPException(status_code=400,detail="Invalid token")
+        raise HTTPException(status_code=400,detail='Invalid token')
     return payload
 
 

@@ -1,6 +1,6 @@
 services:
   oauth-db:
-    image: postgres:15
+    image: docker.io/library/postgres:15
     container_name: oauth
     environment:
       POSTGRES_USER: postgres
@@ -16,7 +16,7 @@ services:
   
 
   redis:
-    image: redis:7
+    image: docker.io/library/redis:7
     ports:
        - "6379:6379"
     healthcheck:

@@ -1,33 +1,41 @@
-from sqlalchemy import Column, String, Integer, DateTime, Boolean, func, ForeignKey, UniqueConstraint, UUID
+from sqlalchemy import Uuid,Column, String, Integer, DateTime, Boolean, func, ForeignKey, UniqueConstraint, UUID
 from sqlalchemy.orm import relationship,joinedload
 from app.database.postgres import Base
 from datetime import datetime, timezone
+import uuid
+from app.utils.code_gen import get_uuid
 
 
 
 class User(Base):
     __tablename__ = "users"
-    id = Column(Integer, primary_key = True)
-    email = Column(String, nullable = False, unique = True)
-    name = Column(String, nullable = True)
-    is_active = Column(Boolean,default=True,nullable=False)
-    created_at = Column(DateTime,server_default=func.now(),nullable=False)
-    avatar_url = Column(String,nullable=True)
+    ID = Column(Uuid,primary_key=True,default=get_uuid,unique=True,nullable=False)
+    EMAIL = Column(String, nullable = False, unique = True)
+    USERNAME = Column(String, nullable = False)
+    DESCRIMINATOR_CODE = Column(String, nullable = False, unique = True)
+    PROVIDER_USER_NAME = Column(String, nullable = True)
+    IS_ACTIVE = Column(Boolean,default=True,nullable=False)
+    CREATED_AT = Column(DateTime,server_default=func.now(),nullable=False)
+    PROVIDER_AVATAR_URL = Column(String,nullable=True)
 
     auth = relationship("UserAuth",back_populates="user",cascade="all, delete")
     session = relationship("UserSession",back_populates="user",cascade="all, delete")
 
+    __table_args__ = (
+        UniqueConstraint("USERNAME","DESCRIMINATOR_CODE", name="uq_USERNAME_DESCRIMINATOR_CODE"),
+    )
+
 class UserAuth(Base):
     __tablename__ = "user_auth"
-    id = Column(Integer,primary_key=True)
-    user_id = Column(Integer,ForeignKey("users.id"),nullable=False)
-    hashed_password = Column(String,nullable=True)
-    provider = Column(String,nullable=False,)#[local,google,etc]
-    provider_id = Column(String, nullable=True)
-    created_at = Column(DateTime,server_default=func.now(),nullable=False)
+    ID = Column(Uuid,primary_key=True,default=get_uuid,unique=True,nullable=False)
+    USER_ID = Column(Uuid,ForeignKey("users.ID"),nullable=False)
+    HASHED_PASSWORD = Column(String,nullable=True)
+    PROVIDER = Column(String,nullable=False,)#[local,google,etc]
+    PROVIDER_ID = Column(String, nullable=True)
+    CREATED_AT = Column(DateTime,server_default=func.now(),nullable=False)
 
     __table_args__ = (
-        UniqueConstraint("provider","provider_id", name="uq_provider_provider_id"),
+        UniqueConstraint("PROVIDER","PROVIDER_ID", name="uq_PROVIDER_PROVIDER_ID"),
     )
 
     user = relationship("User",back_populates="auth")
@@ -35,23 +43,23 @@ class UserAuth(Base):
 
 class UserSession(Base):
     __tablename__ = "user_session"
-    id = Column(Integer,primary_key=True,nullable=False)
-    session_id = Column(UUID,unique=True,nullable=False)
-    user_id = Column(Integer,ForeignKey("users.id"),nullable=False,index=True)
+    ID = Column(Uuid,primary_key=True,default=get_uuid,unique=True,nullable=False)
+    SESSION_ID = Column(Uuid,primary_key=True,default=get_uuid,unique=True,nullable=False)
+    USER_ID = Column(Uuid,ForeignKey("users.ID"),nullable=False,index=True)
 
-    r_token_hash = Column(String(64),nullable=False)
-    revoked_at = Column(DateTime,nullable=True)
+    REFRESH_TOKEN_HASH = Column(String(64),nullable=False)
+    REVOKED_AT = Column(DateTime,nullable=True)
 
-    device_type = Column(String)
-    device_name = Column(String)
-    browser = Column(String)
-    os = Column(String)
+    DEVICE_TYPE = Column(String)
+    DEVICE_NAME = Column(String) 
+    BROWSER = Column(String) 
+    OPERATING_SYSTEM = Column(String)
 
-    ip_address = Column(String,nullable=False)
-    user_agent = Column(String)
+    IP_ADDRESS = Column(String,nullable=False)
+    USER_AGENT = Column(String)
 
-    created_at = Column(DateTime,server_default=func.now(),nullable=False)
-    expires_at = Column(DateTime(timezone=True),nullable=False,index=True)
-    last_seen = Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
+    CREATED_AT = Column(DateTime,server_default=func.now(),nullable=False)
+    EXPIRES_AT = Column(DateTime(timezone=True),nullable=False,index=True)
+    LAST_SEEN = Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
 
     user = relationship("User",back_populates="session")
