@@ -1,7 +1,12 @@
-from typing import Optional
-from pydantic import BaseModel
+from typing import Optional, Annotated, Literal
+from pydantic import BaseModel, Field, ConfigDict, EmailStr
 from datetime import datetime
 from uuid import UUID
+
+password_format = Annotated[str,Field(min_length=8,max_length=128)]
+OTP_code = Annotated[str,Field(min_length=6,max_length=6,pattern=r"^[A-Z0-9]{6}$")]
+name = Annotated[str,Field(min_length=1,max_length=15)]
+code_format = Annotated[str,Field(min_length=5,max_length=5,pattern=r"^#[a-z0-9]{4}$")]
 
 class TokenResponse(BaseModel):
     access_token : str
@@ -10,93 +15,90 @@ class TokenResponse(BaseModel):
 class RefreshRequest(BaseModel):
     refresh_token : str
 
-class UserLogin(BaseModel):
-    email : str
-    password : str
+class UserSignup(BaseModel):
+    email : EmailStr
+    username : name 
+    code : code_format
+    password : password_format
 
-class UserPublic(BaseModel):
-    id : int
-    email : str
-    name : Optional[str] = None
-    is_active: Optional[bool] = None
-    avatar_url: Optional[str] = None
-    class Config:
-        from_attributes = True
+class UserOauthSignup(BaseModel):
+    username : name
+    code : code_format
 
+class UserLoginRequest(BaseModel):
+    email : EmailStr
+    password : password_format
 
+class UserPublicResponse(BaseModel):
+    ID : UUID
+    EMAIL : str
+    USERNAME : str
+    DESCRIMINATOR_CODE : str
+    PROVIDER_USER_NAME : Optional[str] = None
+    IS_ACTIVE : Optional[bool] = None
+    PROVIDER_AVATAR_URL : Optional[str] = None
 
+    model_config = ConfigDict(from_attributes=True)
 
 
 class UserAuthModel(BaseModel):
-    id : int
-    user_id : int 
-    provider : str
-    provider_id : str | None
-    hashed_password : str | None
-    created_at : datetime
+    ID : UUID
+    USER_ID : UUID
+    PROVIDER : str
+    PROVIDER_ID : str | None
+    HASHED_PASSWORD : str | None
+    CREATED_AT : datetime
 
-    model_config = {"from_attributes":True}
+    model_config = ConfigDict(from_attributes=True)
+
 
 class UserSessionModel(BaseModel):
-    id : int
-    user_id : int
-    session_id : UUID
+    ID : UUID
+    USER_ID : UUID
+    SESSION_ID : UUID
 
-    r_token_hash : str
-    revoked_at : datetime | None
-    
-    device_name : str | None
-    device_type : str | None
-    browser : str | None
-    os : str | None
+    REFRESH_TOKEN_HASH : str
+    REVOKED_AT : datetime | None
 
-    ip_address : str
-    user_agent : str
+    DEVICE_NAME : str | None
+    DEVICE_TYPE : str | None
+    BROWSER : str | None
+    OPERATING_SYSTEM : str | None
 
-    created_at : datetime
-    expires_at : datetime
-    last_seen : datetime    
+    IP_ADDRESS : str
+    USER_AGENT : str | None
 
-    model_config = {"from_attributes":True}
+    CREATED_AT : datetime
+    EXPIRES_AT : datetime
+    LAST_SEEN : datetime
 
-class UserModel(BaseModel):
-    id : int
-    email : str
-    name : str | None
-    is_active : bool
-    created_at : datetime
-    avatar_url : str | None
+    model_config = ConfigDict(from_attributes=True)
 
-    auth : list[UserAuthModel] | None
-    session : list[UserSessionModel] | None
 
-    model_config = {"from_attributes":True}
+class UserBaseModel(BaseModel):
+    ID : UUID
+    EMAIL : str
+    USERNAME : str
+    DESCRIMINATOR_CODE : str
+    PROVIDER_USER_NAME : str | None = None
+    IS_ACTIVE : bool
+    CREATED_AT : datetime
+    PROVIDER_AVATAR_URL : str | None = None
 
-class UserAndAuthModel(BaseModel):
-    id : int 
-    email : str
-    name : str | None
-    is_active : bool
-    created_at : datetime
-    avatar_url : str | None
+    model_config = ConfigDict(from_attributes=True)
 
-    auth : list[UserAuthModel] | None
 
-    model_config = {"from_attributes":True}
+class UserAndAuthModel(UserBaseModel):
+    auth : list[UserAuthModel] | None = None
+
+
+class UserModel(UserAndAuthModel):
+    session : list[UserSessionModel] | None = None
+
 
 UserAuthModel.model_rebuild()
 UserSessionModel.model_rebuild()
 UserModel.model_rebuild()
-
-class UserBaseModel(BaseModel):
-    id : int
-    email : str
-    name : str | None
-    is_active : bool
-    created_at : datetime
-    avatar_url : str | None
-
-    model_config = {"from_attributes":True}
 
 
 
@@ -105,23 +107,23 @@ class UserBaseModel(BaseModel):
 
 
 class ResetPassword(BaseModel):
-    current_password : str
-    new_password : str
+    current_password : password_format
+    new_password : password_format
 
 class ForgotPass(BaseModel):
-    email : str
+    email : EmailStr
 
 class SetPassword(BaseModel):
-    code : str
-    new_password : str
+    code : OTP_code
+    new_password : password_format
 
 class AddPassword(BaseModel):
-    new_password : str
+    new_password : password_format
 
 class GetSession(BaseModel):
-    last_seen : list[datetime] | None
-    device_type : list[str] | None
-    device_name : list[str] | None
+    LAST_SEEN : list[datetime] | None
+    DEVICE_TYPE : list[str] | None
+    DEVICE_NAME : list[str] | None
 
 
 

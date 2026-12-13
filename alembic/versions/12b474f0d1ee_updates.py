@@ -1,8 +1,8 @@
-"""all_tables_commit
+"""updates
 
-Revision ID: b7f842021bab
+Revision ID: 12b474f0d1ee
 Revises: 
-Create Date: 2026-12-12 14:52:11.188280
+Create Date: 2026-12-13 18:26:09.286102
 
 """
 from typing import Sequence, Union
@@ -12,7 +12,7 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = 'b7f842021bab'
+revision: str = '12b474f0d1ee'
 down_revision: Union[str, Sequence[str], None] = None
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
@@ -24,48 +24,47 @@ def upgrade() -> None:
     op.create_table('users',
     sa.Column('ID', sa.Uuid(), nullable=False),
     sa.Column('EMAIL', sa.String(), nullable=False),
-    sa.Column('USERNAME', sa.String(), nullable=False),
-    sa.Column('DESCRIMINATOR_CODE', sa.String(), nullable=False),
+    sa.Column('USERNAME', sa.String(length=15), nullable=False),
+    sa.Column('DESCRIMINATOR_CODE', sa.String(length=5), nullable=False),
     sa.Column('PROVIDER_USER_NAME', sa.String(), nullable=True),
     sa.Column('IS_ACTIVE', sa.Boolean(), nullable=False),
-    sa.Column('CREATED_AT', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
+    sa.Column('CREATED_AT', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('PROVIDER_AVATAR_URL', sa.String(), nullable=True),
+    sa.CheckConstraint('"DESCRIMINATOR_CODE" ~ \'^#[a-z0-9]{4}$\'', name='ck_users_descriminator_code_format'),
     sa.PrimaryKeyConstraint('ID'),
-    sa.UniqueConstraint('DESCRIMINATOR_CODE'),
     sa.UniqueConstraint('EMAIL'),
-    sa.UniqueConstraint('ID'),
     sa.UniqueConstraint('USERNAME', 'DESCRIMINATOR_CODE', name='uq_USERNAME_DESCRIMINATOR_CODE')
     )
     op.create_table('user_auth',
     sa.Column('ID', sa.Uuid(), nullable=False),
     sa.Column('USER_ID', sa.Uuid(), nullable=False),
-    sa.Column('HASHED_PASSWORD', sa.String(), nullable=True),
+    sa.Column('HASHED_PASSWORD', sa.String(length=128), nullable=True),
     sa.Column('PROVIDER', sa.String(), nullable=False),
     sa.Column('PROVIDER_ID', sa.String(), nullable=True),
-    sa.Column('CREATED_AT', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
+    sa.Column('CREATED_AT', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['USER_ID'], ['users.ID'], ),
     sa.PrimaryKeyConstraint('ID'),
-    sa.UniqueConstraint('ID'),
-    sa.UniqueConstraint('PROVIDER', 'PROVIDER_ID', name='uq_PROVIDER_PROVIDER_ID')
+    sa.UniqueConstraint('PROVIDER', 'PROVIDER_ID', name='uq_PROVIDER_PROVIDER_ID'),
+    sa.UniqueConstraint('USER_ID', 'PROVIDER', name='uq_USER_ID_PROVIDER')
     )
+    op.create_index(op.f('ix_user_auth_USER_ID'), 'user_auth', ['USER_ID'], unique=False)
     op.create_table('user_session',
     sa.Column('ID', sa.Uuid(), nullable=False),
     sa.Column('SESSION_ID', sa.Uuid(), nullable=False),
     sa.Column('USER_ID', sa.Uuid(), nullable=False),
-    sa.Column('REFRESH_TOKEN_HASH', sa.String(length=64), nullable=False),
+    sa.Column('REFRESH_TOKEN_HASH', sa.String(), nullable=False),
     sa.Column('REVOKED_AT', sa.DateTime(), nullable=True),
-    sa.Column('DEVICE_TYPE', sa.String(), nullable=True),
+    sa.Column('DEVICE_TYPE', sa.String(length=20), nullable=True),
     sa.Column('DEVICE_NAME', sa.String(), nullable=True),
     sa.Column('BROWSER', sa.String(), nullable=True),
     sa.Column('OPERATING_SYSTEM', sa.String(), nullable=True),
-    sa.Column('IP_ADDRESS', sa.String(), nullable=False),
+    sa.Column('IP_ADDRESS', sa.String(length=45), nullable=False),
     sa.Column('USER_AGENT', sa.String(), nullable=True),
-    sa.Column('CREATED_AT', sa.DateTime(), server_default=sa.text('now()'), nullable=False),
+    sa.Column('CREATED_AT', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('EXPIRES_AT', sa.DateTime(timezone=True), nullable=False),
     sa.Column('LAST_SEEN', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.ForeignKeyConstraint(['USER_ID'], ['users.ID'], ),
-    sa.PrimaryKeyConstraint('ID', 'SESSION_ID'),
-    sa.UniqueConstraint('ID'),
+    sa.PrimaryKeyConstraint('ID'),
     sa.UniqueConstraint('SESSION_ID')
     )
     op.create_index(op.f('ix_user_session_EXPIRES_AT'), 'user_session', ['EXPIRES_AT'], unique=False)
@@ -79,6 +78,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_user_session_USER_ID'), table_name='user_session')
     op.drop_index(op.f('ix_user_session_EXPIRES_AT'), table_name='user_session')
     op.drop_table('user_session')
+    op.drop_index(op.f('ix_user_auth_USER_ID'), table_name='user_auth')
     op.drop_table('user_auth')
     op.drop_table('users')
     # ### end Alembic commands ###
