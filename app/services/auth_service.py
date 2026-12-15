@@ -171,7 +171,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
                 "access": create_a
                 }
     
-async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session):
+async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str,code:str,db:Session):
     start = perf_counter()
     query = await db.execute(select(User).where(User.email==email_id))  #db search for user exist or not
     email = query.scalar_one_or_none()
@@ -182,7 +182,10 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session):
 
     
     create = User(
-        email = email_id
+        EMAIL = email_id,
+        USERNAME = username,
+        CODE = code
+
     )
 
     db.add(create)

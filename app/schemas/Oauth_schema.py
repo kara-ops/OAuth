@@ -31,9 +31,9 @@ class UserLoginRequest(BaseModel):
 
 class UserPublicResponse(BaseModel):
     ID : UUID
-    EMAIL : str
-    USERNAME : str
-    DESCRIMINATOR_CODE : str
+    EMAIL : EmailStr
+    USERNAME : name
+    DESCRIMINATOR_CODE : code_format
     PROVIDER_USER_NAME : Optional[str] = None
     IS_ACTIVE : Optional[bool] = None
     PROVIDER_AVATAR_URL : Optional[str] = None
@@ -77,9 +77,9 @@ class UserSessionModel(BaseModel):
 
 class UserBaseModel(BaseModel):
     ID : UUID
-    EMAIL : str
-    USERNAME : str
-    DESCRIMINATOR_CODE : str
+    EMAIL : EmailStr
+    USERNAME : name
+    DESCRIMINATOR_CODE : code_format
     PROVIDER_USER_NAME : str | None = None
     IS_ACTIVE : bool
     CREATED_AT : datetime

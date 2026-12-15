@@ -147,7 +147,7 @@ def logout(res:Response,authorization: str = Header()):
     }
 
 @router.post("/login")
-async def local_login(res:Response,req:Request,user:UserLogin,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="local_login"))):
+async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="local_login"))):
 
     ip =""
     x_forwarded_for = req.headers.get("x-forwarded-for")
@@ -173,7 +173,7 @@ async def local_login(res:Response,req:Request,user:UserLogin,db:Session=Depends
         secure=True
     )
 
-    logger.info(f"User {user.email}:{ip}:{ua} logged in to his account {user.email}:{login['user'].id}")
+    logger.info(f"User {user.email}:{ip}:{ua}:{user.username}:{user.code} is trying to log into his account {user.email}:{login['user'].id}")
     return {"access_token":login["access"],"token_type":"bearer"}
 
 @router.post("/create-user")
