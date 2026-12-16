@@ -4,9 +4,9 @@ import { Navbar } from './Navbar';
 
 export const Layout: React.FC = () => {
   return (
-    <div className="app-container">
+    <div className="app-shell">
       <Navbar />
-      <main className="main-content">
+      <main className="main-shell">
         <Outlet />
       </main>
     </div>

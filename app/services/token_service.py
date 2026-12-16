@@ -77,6 +77,11 @@ async def delete_user_session(user_id:int,session_id:str):
     key = f"get_my_session:{user_id}:{session_id}"
     await redis.delete(key)
 
+async def set_oauth_payload_onboarding(payload):
+    redis = get_redis()
+    key = f"set_my_oauth_payload_onboarding:{payload}"
+async def get_oauth_payload_onboarding(key):
+
 # async def store_refresh_token(user_id:int, refresh_token:str)->None:
 #     redis = get_redis()
 #     key = f"refresh:{user_id}"

@@ -1,39 +1,63 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './Button';
-import { ShieldCheck, LogOut, User } from 'lucide-react';
+import { IdentityBadge } from './IdentityBadge';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleLogout = async () => {
     await logout();
-    navigate('/');
+    navigate('/login');
   };
 
   return (
-    <nav className="nav-header justify-end">
-      {user ? (
-        <div className="flex items-center gap-4">
-          <Link to="/dashboard">
-            <Button variant="outline" className="gap-2">
-              <User size={18} />
-              Dashboard
+    <header className="nav-bar">
+      <Link to={user ? '/dashboard' : '/login'} className="nav-brand">
+        <span className="nav-logo-mark" aria-hidden="true">
+          <ShieldCheck size={16} />
+        </span>
+        <span>Auth</span>
+      </Link>
+
+      <nav className="nav-actions" aria-label="Primary">
+        {user ? (
+          <>
+            <Link to="/dashboard" style={{ textDecoration: 'none' }}>
+              <IdentityBadge
+                username={user.username}
+                code={user.discriminatorCode}
+                size="sm"
+              />
+            </Link>
+            <Button variant="ghost" size="sm" onClick={handleLogout}>
+              <LogOut size={15} />
+              <span>Sign out</span>
             </Button>
-          </Link>
-          <Button variant="primary" onClick={handleLogout} className="gap-2">
-            <LogOut size={18} />
-            Logout
-          </Button>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2 text-gray-700 font-semibold text-lg">
-          <ShieldCheck className="text-primary" size={24} />
-          <span>Authenticator</span>
-        </div>
-      )}
-    </nav>
+          </>
+        ) : (
+          <>
+            {location.pathname !== '/login' && (
+              <Link to="/login" style={{ textDecoration: 'none' }}>
+                <Button variant="ghost" size="sm">
+                  Sign in
+                </Button>
+              </Link>
+            )}
+            {location.pathname !== '/signup' && (
+              <Link to="/signup" style={{ textDecoration: 'none' }}>
+                <Button variant="outline" size="sm">
+                  Create account
+                </Button>
+              </Link>
+            )}
+          </>
+        )}
+      </nav>
+    </header>
   );
 };

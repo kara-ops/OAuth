@@ -1,12 +1,46 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import apiClient from '../api/apiClient';
 
-interface User {
+export interface User {
   id: string;
   email: string;
-  name?: string;
-  avatar_url?: string;
-  is_active: boolean;
+  username: string;
+  discriminatorCode: string;
+  providerUserName?: string | null;
+  avatarUrl?: string | null;
+  isActive: boolean;
+}
+
+interface RawBackendUser {
+  ID?: string;
+  id?: string;
+  EMAIL?: string;
+  email?: string;
+  USERNAME?: string;
+  username?: string;
+  DESCRIMINATOR_CODE?: string;
+  discriminator_code?: string;
+  PROVIDER_USER_NAME?: string | null;
+  provider_user_name?: string | null;
+  PROVIDER_AVATAR_URL?: string | null;
+  avatar_url?: string | null;
+  IS_ACTIVE?: boolean | null;
+  is_active?: boolean | null;
+}
+
+function normalizeUser(raw: RawBackendUser): User {
+  const email = raw.EMAIL ?? raw.email ?? '';
+  const fallbackName = email.includes('@') ? email.split('@')[0] : 'user';
+
+  return {
+    id: raw.ID ?? raw.id ?? '',
+    email,
+    username: raw.USERNAME ?? raw.username ?? raw.PROVIDER_USER_NAME ?? fallbackName,
+    discriminatorCode: raw.DESCRIMINATOR_CODE ?? raw.discriminator_code ?? '#0000',
+    providerUserName: raw.PROVIDER_USER_NAME ?? raw.provider_user_name ?? null,
+    avatarUrl: raw.PROVIDER_AVATAR_URL ?? raw.avatar_url ?? null,
+    isActive: raw.IS_ACTIVE ?? raw.is_active ?? true,
+  };
 }
 
 interface AuthContextType {
@@ -23,57 +57,56 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
 
-  const fetchUser = async () => {
+  const fetchUser = useCallback(async () => {
     try {
       const token = localStorage.getItem('access_token');
-      
-      // If we don't have a token, proactively try to get one using the refresh cookie
+
       if (!token) {
         try {
           const refreshRes = await apiClient.post('/auth/refresh');
-          if (refreshRes.data && refreshRes.data.access_token) {
+          if (refreshRes.data?.access_token) {
             localStorage.setItem('access_token', refreshRes.data.access_token);
           } else {
             throw new Error('No token returned');
           }
-        } catch (refreshErr) {
-          // No valid refresh cookie, user is truly logged out
+        } catch {
           setUser(null);
           setLoading(false);
           return;
         }
       }
 
-      // Now fetch user info (interceptor will handle it if token is expired)
-      const response = await apiClient.get('/users/me');
-      setUser(response.data);
-    } catch (error) {
+      const response = await apiClient.get<RawBackendUser>('/users/me');
+      setUser(normalizeUser(response.data));
+    } catch {
       setUser(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     fetchUser();
-    
-    // Listen for unauthorized event from interceptor
+
     const handleUnauthorized = () => {
       setUser(null);
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
-    
+
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
     };
-  }, []);
+  }, [fetchUser]);
 
-  const login = async (token: string) => {
-    localStorage.setItem('access_token', token);
-    await fetchUser();
-  };
+  const login = useCallback(
+    async (token: string) => {
+      localStorage.setItem('access_token', token);
+      await fetchUser();
+    },
+    [fetchUser]
+  );
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
       await apiClient.post('/auth/logout');
     } catch (error) {
@@ -82,7 +115,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.removeItem('access_token');
       setUser(null);
     }
-  };
+  }, []);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, refreshUser: fetchUser }}>

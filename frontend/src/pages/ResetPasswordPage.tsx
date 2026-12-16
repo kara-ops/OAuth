@@ -1,25 +1,39 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { AlertTriangle, ArrowLeft } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Button } from '../components/Button';
-import { AlertTriangle } from 'lucide-react';
 
 export const ResetPasswordPage: React.FC = () => {
   return (
-    <div className="flex items-center justify-center flex-1 mt-12">
-      <Card className="w-full max-w-md">
-        <div className="text-center">
-          <div className="flex justify-center mb-4">
-            <div style={{ padding: '0.75rem', borderRadius: '9999px', backgroundColor: '#fef3c7' }}>
-              <AlertTriangle size={32} style={{ color: '#d97706' }} />
-            </div>
+    <div className="auth-stage">
+      <Card>
+        <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              width: '44px',
+              height: '44px',
+              margin: '0 auto 1rem',
+              borderRadius: 'var(--radius-full)',
+              backgroundColor: 'var(--warning-bg)',
+              border: '1px solid var(--warning-border)',
+              color: 'var(--warning-text)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <AlertTriangle size={20} />
           </div>
-          <h2 className="title text-3xl" style={{ marginBottom: '0.5rem' }}>Service Unavailable</h2>
-          <p className="subtitle" style={{ marginBottom: '1.5rem' }}>
-            This service is currently down. Please try again later.
+          <h1 className="auth-title">Reset unavailable</h1>
+          <p className="auth-subtitle" style={{ marginBottom: '1.5rem' }}>
+            Password reset links are temporarily offline. Please try again later.
           </p>
-          <Link to="/login">
-            <Button variant="outline" className="w-full">Back to Sign In</Button>
+          <Link to="/login" style={{ textDecoration: 'none' }}>
+            <Button variant="outline" fullWidth>
+              <ArrowLeft size={15} />
+              <span>Back to sign in</span>
+            </Button>
           </Link>
         </div>
       </Card>

@@ -6,7 +6,7 @@ from sqlalchemy import select,update
 from sqlalchemy.orm import joinedload
 import asyncio
 
-from app.schemas.Oauth_schema import UserModel,UserAuthModel,UserSessionModel,UserBaseModel,GetSession,UserAndAuthModel
+from app.schemas.Oauth_schema import UserPublicResponse, UserSignUpRequest, UserAuthModel,UserSessionModel,UserBaseModel,GetSession,UserAndAuthModel
 
 from app.utils.hashing import hash_password,verify_password
 from app.utils.code_gen import gen_code,gen_url_token,get_uuid,user_agent_parse,sha_hash
@@ -29,14 +29,14 @@ logger = logging.getLogger(__name__)
 
 
 async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)->User:
-    query = await db.execute(select(User).options(joinedload(User.auth),joinedload(User.session)).where(User.email==google_user["email"]))
+    query = await db.execute(select(User).options(joinedload(User.auth),joinedload(User.session)).where(User.Email==google_user["email"]))
     email = query.unique().scalar_one_or_none()
     if email:
-        fixed_db_result = (UserModel.model_validate(email))
+        fixed_db_result = (UserPublicResponse.model_validate(email))
 
         provider = None
         for auth in email.auth:
-            if auth.provider == "google":
+            if auth.PROVIDER == "google":
                 provider = "google"
 
         if provider == "google":
@@ -49,20 +49,20 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
             create_a = create_access_token(email.id,uuid_code)
 
             add_s = UserSession(
-                session_id = uuid_code,
-                user_id = email.id,
+                SESSION_ID = uuid_code,
+                USER_ID = email.id,
 
-                r_token_hash = hash_r,
+                REFRESH_TOKEN_HASH = hash_r,
 
-                device_type = ua_parse["device_type"],
-                device_name = ua_parse["device"],
-                browser = ua_parse["browser"],
-                os = ua_parse["os"],
+                DEVICE_TYPE = ua_parse["device_type"],
+                DEVICE_NAME = ua_parse["device"],
+                BROWSER = ua_parse["browser"],
+                OS = ua_parse["os"],
 
-                ip_address = ip,
-                user_agent = user_agent,
+                IP_ADDRESS = ip,
+                USER_AGENT = user_agent,
 
-                expires_at = expire
+                EXPIRES_AT = expire
             )
             try:
                db.add(add_s)
@@ -77,12 +77,12 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
                     }
         else:
             create_user = UserAuth(
-                user_id = email.id,
-                provider = "google",
-                provider_id = google_user["id"]
+                USER_ID = email.id,
+                PROVIDER = "google",
+                PROVIDER_ID = google_user["id"]
             )
-            email.avatar_url = google_user["picture"]
-            email.name = google_user["name"]
+            email.PROVIDER_AVATAR_URL = google_user["picture"]
+            email.PROVIDER_USER_NAME = google_user["name"]
             
             uuid_code = get_uuid()
             expire = c_plus_d(7)
@@ -92,20 +92,20 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
             ua_parse = user_agent_parse(user_agent)
 
             add_s = UserSession(
-                session_id = uuid_code,
-                user_id = email.id,
+                SESSION_ID = uuid_code,
+                USER_ID = email.id,
 
-                r_token_hash = hash_r,
+                REFRESH_TOKEN_HASH = hash_r,
 
-                device_type = ua_parse["device_type"],
-                device_name = ua_parse["device"],
-                browser = ua_parse["browser"],
-                os = ua_parse["os"],
+                DEVICE_TYPE = ua_parse["device_type"],
+                DEVICE_NAME = ua_parse["device"],
+                BROWSER = ua_parse["browser"],
+                OS = ua_parse["os"],
 
-                ip_address = ip,
-                user_agent = user_agent,
+                IP_ADDRESS = ip,
+                USER_AGENT = user_agent,
 
-                expires_at = expire
+                EXPIRES_AT = expire
             )
             try:
                db.add(create_user)
@@ -121,17 +121,17 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
                     }
     else:
         user = User(
-            email = google_user["email"],
-            name = google_user["name"],
-            avatar_url = google_user["picture"],
+            EMAIL = google_user["email"],
+            PROVIDER_USER_NAME = google_user["name"],
+            PROVIDER_AVATAR_URL = google_user["picture"],
         )
         db.add(user)
         await db.flush()
 
         user_auth = UserAuth(
-            provider = "google",
-            provider_id = google_user["id"],
-            user_id = user.id
+            PROVIDER = "google",
+            PROVIDER_ID = google_user["id"],
+            USER_ID = user.id
         )
 
         uuid_code = get_uuid()
@@ -142,20 +142,20 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
         ua_parse = user_agent_parse(user_agent)
 
         add_s = UserSession(
-                session_id = uuid_code,
-                user_id = user.id,
+                SESSION_ID = uuid_code,
+                USER_ID = user.id,
 
-                r_token_hash = hash_r,
+                REFRESH_TOKEN_HASH = hash_r,
 
-                device_type = ua_parse["device_type"],
-                device_name = ua_parse["device"],
-                browser = ua_parse["browser"],
-                os = ua_parse["os"],
+                DEVICE_TYPE = ua_parse["device_type"],
+                DEVICE_NAME = ua_parse["device"],
+                BROWSER = ua_parse["browser"],
+                OS = ua_parse["os"],
 
-                ip_address = ip,
-                user_agent = user_agent,
+                IP_ADDRESS = ip,
+                USER_AGENT = user_agent,
 
-                expires_at = expire
+                EXPIRES_AT = expire
             )
         try:
             db.add(add_s)
@@ -173,10 +173,15 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
     
 async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str,code:str,db:Session):
     start = perf_counter()
-    query = await db.execute(select(User).where(User.email==email_id))  #db search for user exist or not
+    query = await db.execute(select(User).where(User.EMAIL==email_id))  #db search for user exist or not
+
     email = query.scalar_one_or_none()
     if email:
         raise HTTPException(status_code=400,detail="Email already registered")
+    query = await db.execute(select(User).where(User.USERNAME==username, User.DESCRIMINATOR_CODE == code))
+    username_check = query.scalar_one_or_none()
+    if username_check:
+        raise HTTPException(status_code=400,detail="Username already in use")
     t1 = perf_counter()
 
 
@@ -184,7 +189,7 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
     create = User(
         EMAIL = email_id,
         USERNAME = username,
-        CODE = code
+        DESCRIMINATOR_CODE = code
 
     )
 
@@ -206,8 +211,8 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
     uuid_code = get_uuid()
 
     # create auth  tokens
-    access = create_access_token(create.id,uuid_code)
-    refresh = create_refresh_token(create.id,uuid_code)
+    access = create_access_token(create.ID,uuid_code)
+    refresh = create_refresh_token(create.ID,uuid_code)
 
     hash_r = sha_hash(refresh)
 
@@ -215,20 +220,20 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
 
     add_s = UserSession(
 
-        session_id = uuid_code,
-        user_id = create.id,
+        SESSION_ID = uuid_code,
+        USER_ID = create.ID,
 
-        r_token_hash = hash_r,
+        REFRESH_TOKEN_HASH = hash_r,
 
-        device_type = ua_parsed["device_type"],
-        device_name = ua_parsed["device"],
-        browser = ua_parsed["browser"],
-        os = ua_parsed["os"],
+        DEVICE_TYPE = ua_parsed["device_type"],
+        DEVICE_NAME = ua_parsed["device"],
+        BROWSER = ua_parsed["browser"],
+        OPERATING_SYSTEM = ua_parsed["os"],
 
-        ip_address = ip,
-        user_agent = user_agent,
+        IP_ADDRESS = ip,
+        USER_AGENT = user_agent,
         
-        expires_at = expiry
+        EXPIRES_AT = expiry
         
         )
 
@@ -238,9 +243,9 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
 
 
     auth = UserAuth(
-        provider = "local",
-        user_id = create.id,
-        hashed_password=hash_pass
+        PROVIDER = "local",
+        USER_ID = create.ID,
+        HASHED_PASSWORD = hash_pass
     )
 
     try:
@@ -252,15 +257,6 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
         await db.rollback()
         raise
 
-    t7 = perf_counter()
-
-    print(f"""
-    DB query   : {(t3-t1)*1000:.2f}) ms
-    Password hash  : {(t4-t3)*1000:.2f} ms
-    whole parsing : {(t5-t4)*1000:.2f} ms
-    session add  : {(t6-t5)*1000:.2f}
-    whole db commit : {(t7-t5)*1000:.2f}
-    """)
 
     stored_user = UserBaseModel.model_validate(create)
 
@@ -269,7 +265,7 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
             "user":stored_user}
 
 async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Session):
-    query = await db.execute(select(User).where(User.email==email_id).options(joinedload(User.auth),joinedload(User.session)))
+    query = await db.execute(select(User).where(User.EMAIL==email_id).options(joinedload(User.auth),joinedload(User.session)))
     store = query.unique().scalar_one_or_none()
     if not store:
         logger.warning(f"User with email:{email_id}:ip:{ip}:user_agent:{user_agent} not found")
@@ -279,16 +275,16 @@ async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Sessio
 
     for auth in email.auth:
         provider = None
-        hashed_password = auth.hashed_password
-        if auth.provider == "local":
+        hashed_password = auth.HASHED_PASSWORD
+        if auth.PROVIDER == "local":
             provider = "local"
             break
     if not provider:
-        logger.warning(f"User with email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.id} no Local auth")
+        logger.warning(f"User with email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.ID} no Local auth")
         raise HTTPException(status_code=400,detail="Wrong credentials")
     
     if not await run_in_threadpool(verify_password,password,hashed_password):
-        logger.warning(f"User with email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.id} no matched password")
+        logger.warning(f"User with email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.ID} no matched password")
         raise HTTPException(status_code=400,detail="Wrong credentials")
     
 
@@ -299,29 +295,29 @@ async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Sessio
     expire = c_plus_d(7)
     
     auth_s = UserSession(
-        session_id = uuid_code,
-        user_id = email.id,
+        SESSION_ID = uuid_code,
+        USER_ID = email.ID,
 
-        r_token_hash = refresh_hash,
+        R_TOKEN_HASH = refresh_hash,
 
-        device_type = ua_parse["device_type"],
-        device_name = ua_parse["device"],
-        browser = ua_parse["browser"],
-        os = ua_parse["os"],
+        DEVICE_TYPE = ua_parse["device_type"],
+        DEVICE_NAME = ua_parse["device"],
+        BROWSER = ua_parse["browser"],
+        OS = ua_parse["os"],
 
-        ip_address = ip,
-        user_agent = user_agent,
+        IP_ADDRESS = ip,
+        USER_AGENT = user_agent,
         
-        expires_at = expire
+        EXPIRES_AT = expire
         
     )
     try:
         db.add(auth_s)
-        await delete_user_session(email.id,uuid_code)
-        create_access = create_access_token(email.id,uuid_code)      
+        await delete_user_session(email.ID,uuid_code)
+        create_access = create_access_token(email.ID,uuid_code)      
         await db.commit()
     except:
-        logger.error(f"Session/login not created of user email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.id}")
+        logger.error(f"Session/login not created of user email:{email_id}:ip:{ip}:user_agent:{user_agent}:user_id:{email.ID}")
         await db.rollback()
         raise
     
@@ -335,7 +331,7 @@ async def reset_pass(user_id:int,new_password:str,current_password:str,db:Sessio
         raise HTTPException(status_code=400,detail="new password cannot be same as current one")
 
     
-    query = await db.execute(select(UserAuth).where(UserAuth.user_id==user_id,UserAuth.provider=="local"))
+    query = await db.execute(select(UserAuth).where(UserAuth.USER_ID==user_id,UserAuth.PROVIDER=="local"))
     auth_check = query.scalar_one_or_none()
 
 
@@ -345,11 +341,11 @@ async def reset_pass(user_id:int,new_password:str,current_password:str,db:Sessio
     store= UserAuthModel.model_validate(auth_check) 
     new_pass = await run_in_threadpool(hash_password,new_password)
 
-    if not verify_password(current_password,auth_check.hashed_password):
+    if not verify_password(current_password,auth_check.HASHED_PASSWORD):
         raise HTTPException(status_code=400,detail="incorrect current password")
     
     try:
-       auth_check.hashed_password = new_pass
+       auth_check.HASHED_PASSWORD = new_pass
 
        await db.commit()
     except:
@@ -360,7 +356,7 @@ async def reset_pass(user_id:int,new_password:str,current_password:str,db:Sessio
 
 # password forgotten service currently off
 async def forgot_password(email:str,db:Session):
-    query = await db.execute(select(UserAuth).join(User).where(User.email==email,UserAuth.provider=="local"))
+    query = await db.execute(select(UserAuth).join(User).where(User.EMAIL==email,UserAuth.PROVIDER=="local"))
     check = query.scalar_one_or_none()
     if not check:
         return {"If an account exists, we've sent you instructions"}
@@ -368,7 +364,7 @@ async def forgot_password(email:str,db:Session):
     code = gen_code()  #generate a unique code
     url_token = gen_url_token()  #generate token for the url
 
-    set_code = forgot_pass_key(url_token,check.user_id,code)  #code is joint with
+    set_code = forgot_pass_key(url_token,check.USER_ID,code)  #code is joint with
 
     mail = forgot_pass_mail(code,f"http://127.0.0.1:8000/auth/set_password?token={url_token}")
 
@@ -384,11 +380,11 @@ async def new_password(code:str,password:str,db:Session,token:str):
     new_pass = hash_password(password)
 
     
-    query = await db.execute(select(UserAuth).where(UserAuth.user_id==user_id,UserAuth.provider=="local"))
+    query = await db.execute(select(UserAuth).where(UserAuth.USER_ID==user_id,UserAuth.PROVIDER=="local"))
     check = query.scalar_one_or_none()
     try:
 
-        check.hashed_password=new_pass
+        check.HASHED_PASSWORD = new_pass
 
         await db.commit()
 
@@ -403,7 +399,7 @@ async def new_password(code:str,password:str,db:Session,token:str):
 # add password to existing google email
 async def add_password(user_id:int,password:str,db:Session):
 
-    query = await db.execute(select(UserAuth).where(UserAuth.user_id==user_id,UserAuth.provider=="local"))
+    query = await db.execute(select(UserAuth).where(UserAuth.USER_ID==user_id,UserAuth.PROVIDER=="local"))
     check = query.scalar_one_or_none()
 
     if check is not None:
@@ -412,9 +408,9 @@ async def add_password(user_id:int,password:str,db:Session):
     hash_pass = await run_in_threadpool(hash_password,password)
 
     add_auth = UserAuth(
-        user_id = user_id,
-        provider = "local",
-        hashed_password = hash_pass
+        USER_ID = user_id,
+        PROVIDER = "local",
+        HASHED_PASSWORD = hash_pass
     )
     try:
         db.add(add_auth)
@@ -430,14 +426,14 @@ async def get_session(user_id:int,session_id:str,db:Session):
     if get_session:
         return get_session
 
-    query = await db.execute(select(UserSession.last_seen,UserSession.device_type,UserSession.device_name).where(UserSession.user_id==user_id))
+    query = await db.execute(select(UserSession.LAST_SEEN,UserSession.DEVICE_TYPE,UserSession.DEVICE_NAME).where(UserSession.USER_ID==user_id))
     store = query.all()
     if not store:
         raise HTTPException(status_code=400,detail="No session's found")
 
-    session = [{"last_seen": row.last_seen,
-               "device_type": row.device_type,
-               "device_name": row.device_name
+    session = [{"last_seen": row.LAST_SEEN,
+               "device_type": row.DEVICE_TYPE,
+               "device_name": row.DEVICE_NAME
                } for row in store
                ]
     await cache_user_session(user_id,session_id,session)
@@ -447,7 +443,7 @@ async def refresh_token(r_token:str,db:Session):
     token = await decode_token_r(r_token,db)
 
     
-    query = await db.execute(select(UserSession).where(UserSession.session_id==token["sid"]))
+    query = await db.execute(select(UserSession).where(UserSession.SESSION_ID==token["sid"]))
     store = query.scalar_one_or_none()
     get = UserSessionModel.model_validate(store)
     if get is None:
@@ -476,10 +472,10 @@ async def refresh_token(r_token:str,db:Session):
     new_r_hash = sha_hash(new_r)
     new_a = create_access_token(token["sub"],token["sid"])
 
-    get.r_token_hash = new_r_hash
-    get.last_seen = current_time()
-    get.expires_at = c_plus_d(7)
-    get.created_at = current_time()
+    get.REFRESH_TOKEN_HASH = new_r_hash
+    get.LAST_SEEN = current_time()
+    get.EXPIRES_AT = c_plus_d(7)
+    get.CREATED_AT = current_time()
     try:
         await db.commit()
     except:

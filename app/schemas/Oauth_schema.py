@@ -15,7 +15,11 @@ class TokenResponse(BaseModel):
 class RefreshRequest(BaseModel):
     refresh_token : str
 
-class UserSignup(BaseModel):
+class OnboardingSetupOauth(BaseModel):
+    username : name
+    code : code_format
+
+class UserSignUpRequest(BaseModel):
     email : EmailStr
     username : name 
     code : code_format

@@ -48,7 +48,7 @@ async def get_current_user(authorization: str = Header(), db:Session = Depends(g
         return {"user":UserBaseModel.model_validate_json(user_data),
                 "payload":decode}
     
-    check = await db.execute(select(User).where(User.id==int(decode["sub"])))
+    check = await db.execute(select(User).where(User.ID==decode["sub"]))
     querry = check.scalar_one_or_none()
     if not querry:
         logger.warning(f"User not found : {decode['sub']}")
@@ -59,6 +59,6 @@ async def get_current_user(authorization: str = Header(), db:Session = Depends(g
     user = UserBaseModel.model_validate(querry)
     await cache_my_user(decode["sub"],user)
     logger.info(f"User data cached : {user} : ttl : 1hr : cache_key : {decode['sub']}")
-    logger.info(f"User {user.id} email : {user.email} completed the request")
+    logger.info(f"User {user.ID} email : {user.EMAIL} completed the request")
     return {"user":user,
             "payload":decode}

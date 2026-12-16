@@ -1,48 +1,48 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Button } from '../components/Button';
 import { ShieldCheck } from 'lucide-react';
+import { Button } from '../components/Button';
+import { Card } from '../components/Card';
 import { useAuth } from '../context/AuthContext';
 
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
 
   return (
-    <div className="flex flex-col items-center justify-center min-h-[80vh] text-center px-4">
-      <div className="mb-8 p-5 rounded-2xl bg-primary/10 inline-block">
-        <ShieldCheck size={56} className="text-primary" />
-      </div>
-      
-      <h1 className="text-5xl font-bold tracking-tight text-gray-900 mb-6">
-        Authenticator
-      </h1>
-      
-      <p className="text-xl text-gray-500 mb-12 max-w-md mx-auto leading-relaxed">
-        Secure access to your workspace.
-      </p>
-      
-      <div className="flex flex-col sm:flex-row gap-4 w-full max-w-sm mx-auto">
-        {user ? (
-          <Link to="/dashboard" className="w-full">
-            <Button variant="primary" className="w-full text-lg py-4 rounded-xl shadow-sm hover:shadow-md transition-all">
-              Go to Dashboard
-            </Button>
-          </Link>
-        ) : (
-          <>
-            <Link to="/login" className="w-full sm:w-1/2">
-              <Button variant="outline" className="w-full text-lg py-3 rounded-xl border-gray-200 text-gray-700 hover:bg-gray-50">
-                Sign In
-              </Button>
-            </Link>
-            <Link to="/signup" className="w-full sm:w-1/2">
-              <Button variant="primary" className="w-full text-lg py-3 rounded-xl shadow-sm hover:shadow-md transition-all">
-                Create Account
-              </Button>
-            </Link>
-          </>
-        )}
-      </div>
+    <div className="auth-stage">
+      <Card>
+        <div style={{ textAlign: 'center' }}>
+          <div
+            className="nav-logo-mark"
+            style={{ width: '40px', height: '40px', margin: '0 auto 1rem', borderRadius: '10px' }}
+          >
+            <ShieldCheck size={20} />
+          </div>
+          <h1 className="auth-title">Identity &amp; Access</h1>
+          <p className="auth-subtitle" style={{ marginBottom: '1.5rem' }}>
+            Choose any username you want — distinguished by your 5-character code.
+          </p>
+
+          <div className="form-stack">
+            {user ? (
+              <Link to="/dashboard" style={{ textDecoration: 'none' }}>
+                <Button fullWidth>Go to dashboard</Button>
+              </Link>
+            ) : (
+              <>
+                <Link to="/signup" style={{ textDecoration: 'none' }}>
+                  <Button fullWidth>Create account</Button>
+                </Link>
+                <Link to="/login" style={{ textDecoration: 'none' }}>
+                  <Button variant="outline" fullWidth>
+                    Sign in
+                  </Button>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+      </Card>
     </div>
   );
 };

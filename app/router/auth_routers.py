@@ -17,7 +17,7 @@ from app.services import auth_service
 
 from app.models.user_model import User
 
-from app.schemas.Oauth_schema import RefreshRequest, TokenResponse, UserPublic, UserLogin, ResetPassword, ForgotPass, SetPassword, AddPassword
+from app.schemas.Oauth_schema import UserSignUpRequest, RefreshRequest, TokenResponse, UserPublicResponse, UserLoginRequest, ResetPassword, ForgotPass, SetPassword, AddPassword
 
 from app.ratelimiter.app.dependency.tb_dependency import token_bucket_rate_limiter
 from app.ratelimiter.app.dependency.fw_rate_limit import fixed_window_rate_limiter
@@ -177,7 +177,7 @@ async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=
     return {"access_token":login["access"],"token_type":"bearer"}
 
 @router.post("/create-user")
-async def create_local_user(res:Response,req:Request,user:UserLogin,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="create_local_user"))):
+async def create_local_user(res:Response,req:Request,user:UserSignUpRequest,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="create_local_user"))):
 
 
     #user ip address
@@ -194,7 +194,7 @@ async def create_local_user(res:Response,req:Request,user:UserLogin,db:Session=D
     
     logger.info(f"User {user.email}:{ip}:{ua} attempting to create account")
     #service call
-    create = await auth_service.create_l_user(ip,ua,user.email,user.password,db)
+    create = await auth_service.create_l_user(ip,ua,user.email,user.password,user.username,user.code,db)
 
     res.set_cookie(
         key="refresh",
@@ -211,7 +211,7 @@ async def create_local_user(res:Response,req:Request,user:UserLogin,db:Session=D
 
 @router.patch("/reset-password")
 async def reset_password(user:ResetPassword,db:Session=Depends(get_db),auth:User=Depends(get_current_user), _:None=Depends(sliding_window_rate_limiter(window=5,limit=1,rate_limit_ep="reset_password"))):
-    call_func = await auth_service.reset_pass(auth["user"].id,user.new_password,user.current_password,db)
+    call_func = await auth_service.reset_pass(auth["user"].ID,user.new_password,user.current_password,db)
     return call_func
 
 
@@ -226,12 +226,12 @@ async def set_password(token:str,user:SetPassword,db:Session=Depends(get_db)):
 
 @router.post("/add-password")
 async def add_pass(req:AddPassword,db:Session=Depends(get_db),user:User=Depends(get_current_user),_:None=Depends(token_bucket_rate_limiter(5,1,"get_sessions"))):
-    check = await auth_service.add_password(user["user"].id,req.new_password,db)
+    check = await auth_service.add_password(user["user"].ID,req.new_password,db)
     return check
 
 @router.get("/get-session")
 async def get_sessions(db:Session=Depends(get_db),user:dict=Depends(get_current_user)):
-    call = await auth_service.get_session(user["user"].id,user["payload"]["sid"],db)
+    call = await auth_service.get_session(user["user"].ID,user["payload"]["sid"],db)
     return call
 
 
