@@ -4,7 +4,7 @@ from fastapi.responses import RedirectResponse
 
 from app.database.postgres import get_db
 
-from app.utils import oauth_client 
+from app.utils import oauth_client, code_gen 
 
 from app.core import security 
 from app.core.config import settings
@@ -17,7 +17,7 @@ from app.services import auth_service
 
 from app.models.user_model import User
 
-from app.schemas.Oauth_schema import UserSignUpRequest, RefreshRequest, TokenResponse, UserPublicResponse, UserLoginRequest, ResetPassword, ForgotPass, SetPassword, AddPassword
+from app.schemas.Oauth_schema import OnboardingSetupOauth, UserSignUpRequest, RefreshRequest, TokenResponse, UserPublicResponse, UserLoginRequest, ResetPassword, ForgotPass, SetPassword, AddPassword
 
 from app.ratelimiter.app.dependency.tb_dependency import token_bucket_rate_limiter
 from app.ratelimiter.app.dependency.fw_rate_limit import fixed_window_rate_limiter
@@ -74,8 +74,19 @@ async def google_callback(request:Request,res:Response,code:str, db:Session = De
 
     get_or_create = await auth_service.get_or_create_user(db,user_info,ip,ua)
 
-    create_access =  get_or_create["access"]
-    create_refresh = get_or_create["refresh"]
+    if not get_or_create:
+        redis_key = code_gen.gen_url_token()   
+        token_service.set_oauth_payload_onboarding(user_info,code_gen.sha_hash(redis_key))
+        key.set_cookie(
+            key="onboarding_setup",
+            value=redis_key,
+            max_age=60*15,
+            httponly=True,
+            secure=True,
+            samesite="lax"
+
+        )
+
     
     frontend_origins = [origin.strip() for origin in settings.FRONTEND_URL.split(",")]
     primary_frontend = frontend_origins[0] if frontend_origins else "http://localhost:5173"
@@ -233,5 +244,15 @@ async def add_pass(req:AddPassword,db:Session=Depends(get_db),user:User=Depends(
 async def get_sessions(db:Session=Depends(get_db),user:dict=Depends(get_current_user)):
     call = await auth_service.get_session(user["user"].ID,user["payload"]["sid"],db)
     return call
+
+@router.post("/onboarding")
+async def oauth_onboarding_signup(req:Request,user:OnboardingSetupOauth,db:Session=Depends(get_db)):
+    key = req.cookies.get("onboarding_setup")
+    redis_key = code_gen.sha_hash(key)
+    payload = token_service.get_oauth_payload_onboarding(redis_key)
+    return auth_service.oauth_onboarding(user.username,user.code,payload,db)
+
+
+    
 
 

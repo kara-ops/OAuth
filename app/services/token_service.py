@@ -77,10 +77,19 @@ async def delete_user_session(user_id:int,session_id:str):
     key = f"get_my_session:{user_id}:{session_id}"
     await redis.delete(key)
 
-async def set_oauth_payload_onboarding(payload):
+async def set_oauth_payload_onboarding(payload,key):
     redis = get_redis()
-    key = f"set_my_oauth_payload_onboarding:{payload}"
+    key = f"my_oauth_payload_onboarding:{key}"
+    ttl = 60*15
+    await redis.setex(key,ttl,payload)
 async def get_oauth_payload_onboarding(key):
+    redis = get_redis()
+    key = f"my_oauth_payload_onboarding:{key}"
+    data = await redis.get(key)
+    if data:
+        return data
+    return None
+    
 
 # async def store_refresh_token(user_id:int, refresh_token:str)->None:
 #     redis = get_redis()

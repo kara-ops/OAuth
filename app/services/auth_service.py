@@ -28,7 +28,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)->User:
+async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str,username:str|None,code:str|None)->dict:
     query = await db.execute(select(User).options(joinedload(User.auth),joinedload(User.session)).where(User.Email==google_user["email"]))
     email = query.unique().scalar_one_or_none()
     if email:
@@ -50,7 +50,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
 
             add_s = UserSession(
                 SESSION_ID = uuid_code,
-                USER_ID = email.id,
+                USER_ID = email.ID,
 
                 REFRESH_TOKEN_HASH = hash_r,
 
@@ -77,7 +77,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
                     }
         else:
             create_user = UserAuth(
-                USER_ID = email.id,
+                USER_ID = email.ID,
                 PROVIDER = "google",
                 PROVIDER_ID = google_user["id"]
             )
@@ -93,7 +93,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
 
             add_s = UserSession(
                 SESSION_ID = uuid_code,
-                USER_ID = email.id,
+                USER_ID = email.ID,
 
                 REFRESH_TOKEN_HASH = hash_r,
 
@@ -120,56 +120,62 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
                     "access": create_a
                     }
     else:
-        user = User(
-            EMAIL = google_user["email"],
-            PROVIDER_USER_NAME = google_user["name"],
-            PROVIDER_AVATAR_URL = google_user["picture"],
-        )
-        db.add(user)
-        await db.flush()
+        return None
 
-        user_auth = UserAuth(
-            PROVIDER = "google",
-            PROVIDER_ID = google_user["id"],
-            USER_ID = user.id
-        )
+async def complete_onboarding_oauth(username:str,code:str,google_user:dict,db:Session)
 
-        uuid_code = get_uuid()
-        expire = c_plus_d(7)
-        create_r = create_refresh_token(user.id,uuid_code)
-        hash_r = sha_hash(create_r)
-        create_a = create_access_token(user.id,uuid_code)
-        ua_parse = user_agent_parse(user_agent)
+    user = User(
+        EMAIL = google_user["email"],
+        USERNAME = username,
+        DESCRIMINATOR_CODE = code,
+        PROVIDER_USER_NAME = google_user["name"],
+        PROVIDER_AVATAR_URL = google_user["picture"],
+    )
+    db.add(user)
+    await db.flush()
 
-        add_s = UserSession(
-                SESSION_ID = uuid_code,
-                USER_ID = user.id,
+    user_auth = UserAuth(
+        PROVIDER = "google",
+        PROVIDER_ID = google_user["id"],
+        USER_ID = user.ID
+    )
 
-                REFRESH_TOKEN_HASH = hash_r,
+    uuid_code = get_uuid()
+    expire = c_plus_d(7)
+    create_r = create_refresh_token(user.id,uuid_code)
+    hash_r = sha_hash(create_r)
+    create_a = create_access_token(user.id,uuid_code)
+    ua_parse = user_agent_parse(user_agent)
 
-                DEVICE_TYPE = ua_parse["device_type"],
-                DEVICE_NAME = ua_parse["device"],
-                BROWSER = ua_parse["browser"],
-                OS = ua_parse["os"],
+    add_s = UserSession(
+            SESSION_ID = uuid_code,
+            USER_ID = user.ID,
 
-                IP_ADDRESS = ip,
-                USER_AGENT = user_agent,
+            REFRESH_TOKEN_HASH = hash_r,
 
-                EXPIRES_AT = expire
+            DEVICE_TYPE = ua_parse["device_type"],
+            DEVICE_NAME = ua_parse["device"],
+            BROWSER = ua_parse["browser"],
+            OS = ua_parse["os"],
+
+            IP_ADDRESS = ip,
+            USER_AGENT = user_agent,
+
+            EXPIRES_AT = expire
             )
-        try:
-            db.add(add_s)
-            db.add(user)
-            db.add(user_auth)
-            await db.commit()
-            await db.refresh(user)
-        except:
-            await db.rollback()
-            raise
-        return {"user":UserBaseModel.model_validate(user),
-                "refresh":create_r,
-                "access": create_a
-                }
+    try:
+        db.add(add_s)
+        db.add(user)
+        db.add(user_auth)
+        await db.commit()
+        await db.refresh(user)
+    except:
+        await db.rollback()
+        raise
+    return {"user":UserBaseModel.model_validate(user),
+            "refresh":create_r,
+            "access": create_a
+            }
     
 async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str,code:str,db:Session):
     start = perf_counter()
@@ -486,3 +492,6 @@ async def refresh_token(r_token:str,db:Session):
             "access":new_a,
             "sub":token["sub"]}
     
+async def oauth_onboarding(username:str,code:str,oauth_payload:dict,db:Session):
+
+

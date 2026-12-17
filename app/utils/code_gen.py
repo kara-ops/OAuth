@@ -9,6 +9,7 @@ def gen_code():
     return code
 def gen_url_token():
     return secrets.token_urlsafe(32)
+print(gen_url_token())
 
 def get_uuid():
     return uuid.uuid4()
@@ -34,7 +35,7 @@ def user_agent_parse(user_agent:str):
         "device_type":device_type
     }
 
-def sha_hash(r_token:str):
-    return hashlib.sha256(r_token.encode()).hexdigest()
+def sha_hash(token:str):
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
