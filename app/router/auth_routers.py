@@ -70,27 +70,27 @@ async def google_callback(request:Request,res:Response,code:str, db:Session = De
 
     ua = request.headers.get("User-Agent")
 
-
-
     get_or_create = await auth_service.get_or_create_user(db,user_info,ip,ua)
+
+    frontend_origins = [origin.strip() for origin in settings.FRONTEND_URL.split(",")]
+    primary_frontend = frontend_origins[0] if frontend_origins else "http://localhost:5173"
 
     if not get_or_create:
         redis_key = code_gen.gen_url_token()   
-        token_service.set_oauth_payload_onboarding(user_info,code_gen.sha_hash(redis_key))
-        key.set_cookie(
+        redirect_res =  RedirectResponse(url=f"{primary_frontend}/onboarding",status_code=302)
+        await token_service.set_oauth_payload_onboarding(user_info,code_gen.sha_hash(redis_key))
+        redirect_res.set_cookie(
             key="onboarding_setup",
             value=redis_key,
             max_age=60*15,
             httponly=True,
             secure=True,
-            samesite="lax"
-
-        )
-
-    
-    frontend_origins = [origin.strip() for origin in settings.FRONTEND_URL.split(",")]
-    primary_frontend = frontend_origins[0] if frontend_origins else "http://localhost:5173"
-
+            samesite="none"
+            )
+        return redirect_res
+        
+    create_refresh = get_or_create["refresh"]
+    create_access = get_or_create["access"]
     redirect_res = RedirectResponse(url=f"{primary_frontend}/oauth/callback?access_token={create_access}")
     redirect_res.set_cookie(
         key="refresh",
@@ -100,9 +100,7 @@ async def google_callback(request:Request,res:Response,code:str, db:Session = De
         httponly=True,
         secure=True
     )
-
     return redirect_res
-
 
 #rotate refresh token
 @router.post("/refresh", response_model = TokenResponse )
@@ -246,11 +244,28 @@ async def get_sessions(db:Session=Depends(get_db),user:dict=Depends(get_current_
     return call
 
 @router.post("/onboarding")
-async def oauth_onboarding_signup(req:Request,user:OnboardingSetupOauth,db:Session=Depends(get_db)):
+async def oauth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupOauth,db:Session=Depends(get_db)):
+    x_forwarded_for = req.headers.get("x-forwarded-for")
+    if x_forwarded_for:
+        ip = x_forwarded_for.split(",")[0]
+    else:
+        ip = req.client.host 
     key = req.cookies.get("onboarding_setup")
-    redis_key = code_gen.sha_hash(key)
-    payload = token_service.get_oauth_payload_onboarding(redis_key)
-    return auth_service.oauth_onboarding(user.username,user.code,payload,db)
+    ua = req.headers.get("User-Agent")
+    payload = await token_service.get_oauth_payload_onboarding(code_gen.sha_hash(key))
+    result = await auth_service.oauth_onboarding(user.username,user.code,payload,ua,ip,db)
+    res.set_cookie(
+        key="refresh",
+        value=result["refresh"],
+        max_age=60*60*24*7,
+        httponly=True,
+        secure=True,
+        samesite="none"
+    )
+    res.delete_cookie("onboarding_setup",secure=True,samesite="none")
+    return {"access_token":result["access"], "token_type": "bearer"}
+    
+    
 
 
     

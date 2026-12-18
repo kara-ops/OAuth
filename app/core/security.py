@@ -83,7 +83,7 @@ async def decode_token_r(token:str,db:Session)->dict:
         expired_payload.get("jti"),)        
         raise HTTPException(status_code=400,detail="Invalid token")
     
-    query = await db.execute(select(UserSession).where(UserSession.session_id==payload["sid"]))
+    query = await db.execute(select(UserSession).where(UserSession.SESSION_ID==payload["sid"]))
     store = query.scalar_one_or_none()
     check = UserSessionModel.model_validate(store)
     if check is None:
@@ -91,9 +91,9 @@ async def decode_token_r(token:str,db:Session)->dict:
         raise HTTPException(status_code=404,detail="Session not found")
     
     curr_time = current_time()
-    if check.revoked_at != None:
+    if check.REVOKED_AT != None:
         raise HTTPException(status_code=400,detail="Invalid or Expired Token")
-    elif check.expires_at < curr_time:
+    elif check.EXPIRES_AT < curr_time:
         raise HTTPException(status_code=400,detail="Invalid or Expired Tokens")
     elif sha_hash(token) != check.r_token_hash:
         raise HTTPException(status_code=400,detail="Invalid or Expired Tokena")

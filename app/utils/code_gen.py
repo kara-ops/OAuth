@@ -2,6 +2,7 @@ import string
 import secrets, uuid
 from user_agents import parse
 import hashlib
+from fastapi import HTTPException
 
 def gen_code():
     alphabet = string.ascii_uppercase + string.digits
@@ -9,7 +10,6 @@ def gen_code():
     return code
 def gen_url_token():
     return secrets.token_urlsafe(32)
-print(gen_url_token())
 
 def get_uuid():
     return uuid.uuid4()
@@ -36,6 +36,8 @@ def user_agent_parse(user_agent:str):
     }
 
 def sha_hash(token:str):
+    if token==None:
+        raise HTTPException(status_code=400,detail="token is required")
     return hashlib.sha256(token.encode()).hexdigest()
 
 

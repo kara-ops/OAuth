@@ -9,6 +9,7 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { OAuthCallback } from './pages/OAuthCallback';
+import { OnboardingPage } from './pages/OnboardingPage';
 
 const AuthLoadingFallback: React.FC = () => (
   <div className="loading-stage">
@@ -91,6 +92,14 @@ const AppRoutes = () => {
           element={
             <PublicRoute>
               <OAuthCallback />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="onboarding"
+          element={
+            <PublicRoute>
+              <OnboardingPage />
             </PublicRoute>
           }
         />

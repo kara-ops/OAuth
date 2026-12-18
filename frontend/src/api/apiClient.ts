@@ -38,9 +38,15 @@ apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
-    
-    // If error is 401 and we haven't retried yet
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    const requestUrl: string = originalRequest?.url || '';
+    const isAuthEndpoint =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/create-user') ||
+      requestUrl.includes('/auth/onboarding') ||
+      requestUrl.includes('/auth/refresh');
+
+    // If error is 401 on a protected request and we haven't retried yet
+    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
       if (isRefreshing) {
         // If a refresh is already in progress, queue this request
         return new Promise((resolve) => {

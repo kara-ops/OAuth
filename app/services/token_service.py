@@ -81,13 +81,13 @@ async def set_oauth_payload_onboarding(payload,key):
     redis = get_redis()
     key = f"my_oauth_payload_onboarding:{key}"
     ttl = 60*15
-    await redis.setex(key,ttl,payload)
+    await redis.setex(key,ttl,json.dumps(payload))
 async def get_oauth_payload_onboarding(key):
     redis = get_redis()
     key = f"my_oauth_payload_onboarding:{key}"
     data = await redis.get(key)
     if data:
-        return data
+        return json.loads(data)
     return None
     
 
