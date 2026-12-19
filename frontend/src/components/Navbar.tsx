@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './Button';
-import { IdentityBadge } from './IdentityBadge';
 
 export const Navbar: React.FC = () => {
   const { user, logout } = useAuth();
@@ -28,11 +27,7 @@ export const Navbar: React.FC = () => {
         {user ? (
           <>
             <Link to="/dashboard" style={{ textDecoration: 'none' }}>
-              <IdentityBadge
-                username={user.username}
-                code={user.discriminatorCode}
-                size="sm"
-              />
+              <span className="nav-profile-name">{user.username}</span>
             </Link>
             <Button variant="ghost" size="sm" onClick={handleLogout}>
               <LogOut size={15} />

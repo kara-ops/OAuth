@@ -20,7 +20,7 @@ export const LandingPage: React.FC = () => {
           </div>
           <h1 className="auth-title">Identity &amp; Access</h1>
           <p className="auth-subtitle" style={{ marginBottom: '1.5rem' }}>
-            Choose any username you want — distinguished by your 5-character code.
+            Choose a username and make your account yours.
           </p>
 
           <div className="form-stack">

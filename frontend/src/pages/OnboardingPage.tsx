@@ -26,15 +26,14 @@ export const OnboardingPage: React.FC = () => {
     setError('');
 
     const cleanUsername = username.trim();
-    const formattedCode = formatDiscriminatorCode(tag);
-
     if (cleanUsername.length < 1 || cleanUsername.length > 15) {
       setError('Username must be between 1 and 15 characters.');
       return;
     }
 
-    if (!isValidDiscriminatorCode(formattedCode)) {
-      setError('Code must be 4 lowercase letters or numbers (e.g. #a7k2).');
+    const code = formatDiscriminatorCode(tag);
+    if (!isValidDiscriminatorCode(code)) {
+      setError('Choose a code with 4 lowercase letters or numbers.');
       return;
     }
 
@@ -42,7 +41,7 @@ export const OnboardingPage: React.FC = () => {
     try {
       const res = await apiClient.post('/auth/onboarding', {
         username: cleanUsername,
-        code: formattedCode,
+        code,
       });
 
       const accessToken: string | undefined = res.data?.access_token ?? res.data?.access;
@@ -98,7 +97,7 @@ export const OnboardingPage: React.FC = () => {
 
           <h1 className="auth-title">Choose your identity</h1>
           <p className="auth-subtitle">
-            Pick any username you want. Your 5-character code keeps it distinct.
+            Choose the username and code people can use to find your profile.
           </p>
         </div>
 

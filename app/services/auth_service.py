@@ -230,7 +230,7 @@ async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Sessio
     
 
     uuid_code = get_uuid()
-    create_refresh = create_refresh_token(email.id,uuid_code)
+    create_refresh = create_refresh_token(email.ID,uuid_code)
     refresh_hash = sha_hash(create_refresh)
     ua_parse = user_agent_parse(user_agent)
     expire = c_plus_d(7)
@@ -244,7 +244,7 @@ async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Sessio
         DEVICE_TYPE = ua_parse["device_type"],
         DEVICE_NAME = ua_parse["device"],
         BROWSER = ua_parse["browser"],
-        OS = ua_parse["os"],
+        OPERATING_SYSTEM = ua_parse["os"],
 
         IP_ADDRESS = ip,
         USER_AGENT = user_agent,

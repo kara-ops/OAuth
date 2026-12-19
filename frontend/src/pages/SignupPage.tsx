@@ -30,15 +30,14 @@ export const SignupPage: React.FC = () => {
     setError('');
 
     const cleanUsername = username.trim();
-    const formattedCode = formatDiscriminatorCode(tag);
-
     if (cleanUsername.length < 1 || cleanUsername.length > 15) {
       setError('Username must be between 1 and 15 characters.');
       return;
     }
 
-    if (!isValidDiscriminatorCode(formattedCode)) {
-      setError('Code must be 4 lowercase letters or numbers (e.g. #a7k2).');
+    const code = formatDiscriminatorCode(tag);
+    if (!isValidDiscriminatorCode(code)) {
+      setError('Choose a code with 4 lowercase letters or numbers.');
       return;
     }
 
@@ -51,7 +50,7 @@ export const SignupPage: React.FC = () => {
     try {
       const res = await apiClient.post('/auth/create-user', {
         username: cleanUsername,
-        code: formattedCode,
+        code,
         email: email.trim(),
         password,
       });
@@ -70,7 +69,7 @@ export const SignupPage: React.FC = () => {
         <div className="auth-header">
           <h1 className="auth-title">Create your account</h1>
           <p className="auth-subtitle">
-            Claim any username you want. Your 5-character code keeps it unique.
+            Choose a username and a short code for your profile.
           </p>
         </div>
 

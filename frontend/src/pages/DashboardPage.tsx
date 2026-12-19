@@ -150,14 +150,16 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           <div className="identity-hero-meta">
-            <div>
+            {activeTab === 'overview' ? (
               <IdentityBadge
                 username={user?.username}
                 code={user?.discriminatorCode}
                 size="lg"
                 copyable
               />
-            </div>
+            ) : (
+              <h1 className="profile-username">{user?.username || 'Your account'}</h1>
+            )}
 
             <div className="identity-submeta">
               <span>{user?.email}</span>
@@ -211,30 +213,12 @@ export const DashboardPage: React.FC = () => {
       {/* Tab Content */}
       {activeTab === 'overview' && (
         <section className="section-card">
-          <h2 className="section-heading">Identity &amp; Profile</h2>
+          <h2 className="section-heading">Account details</h2>
           <p className="section-desc">
-            Your username is yours to choose freely — paired with a 5-character discriminator code
-            to keep your handle distinct.
+            Your profile information and account status.
           </p>
 
           <div className="detail-grid">
-            <div className="detail-box">
-              <p className="detail-box-label">Username</p>
-              <p className="detail-box-value" style={{ fontWeight: 700, fontSize: '1.125rem' }}>
-                {user?.username || '—'}
-              </p>
-            </div>
-
-            <div className="detail-box">
-              <p className="detail-box-label">Discriminator Code</p>
-              <p
-                className="detail-box-value"
-                style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-secondary)' }}
-              >
-                {user?.discriminatorCode || '—'}
-              </p>
-            </div>
-
             <div className="detail-box">
               <p className="detail-box-label">Email Address</p>
               <p className="detail-box-value">{user?.email || '—'}</p>
