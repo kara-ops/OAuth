@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/auth/:path*",
+      "destination": "https://authentication-oscx.onrender.com/auth/:path*"
+    },
+    {
+      "source": "/users/:path*",
+      "destination": "https://authentication-oscx.onrender.com/users/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

@@ -95,7 +95,7 @@ async def decode_token_r(token:str,db:Session)->dict:
         raise HTTPException(status_code=400,detail="Invalid or Expired Token")
     elif check.EXPIRES_AT < curr_time:
         raise HTTPException(status_code=400,detail="Invalid or Expired Tokens")
-    elif sha_hash(token) != check.r_token_hash:
+    elif sha_hash(token) != check.REFRESH_TOKEN_HASH:
         raise HTTPException(status_code=400,detail="Invalid or Expired Tokena")
     return payload
     

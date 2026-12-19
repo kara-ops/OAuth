@@ -85,7 +85,7 @@ async def google_callback(request:Request,res:Response,code:str, db:Session = De
             max_age=60*15,
             httponly=True,
             secure=True,
-            samesite="none"
+            samesite="lax"
             )
         return redirect_res
         
@@ -260,9 +260,9 @@ async def oauth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupO
         max_age=60*60*24*7,
         httponly=True,
         secure=True,
-        samesite="none"
+        samesite="lax"
     )
-    res.delete_cookie("onboarding_setup",secure=True,samesite="none")
+    res.delete_cookie("onboarding_setup",secure=True,samesite="lax")
     return {"access_token":result["access"], "token_type": "bearer"}
     
     
