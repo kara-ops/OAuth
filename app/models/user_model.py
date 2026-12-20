@@ -60,7 +60,7 @@ class UserSession(Base):
     BROWSER = Column(String) 
     OPERATING_SYSTEM = Column(String)
 
-    IP_ADDRESS = Column(String(45),nullable=False)
+    IP_ADDRESS = Column(String(75),nullable=False)
     USER_AGENT = Column(String)
 
     CREATED_AT = Column(DateTime(timezone=True),server_default=func.now(),nullable=False)
