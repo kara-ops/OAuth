@@ -82,6 +82,7 @@ async def set_oauth_payload_onboarding(payload,key):
     key = f"my_oauth_payload_onboarding:{key}"
     ttl = 60*15
     await redis.setex(key,ttl,json.dumps(payload))
+
 async def get_oauth_payload_onboarding(key):
     redis = get_redis()
     key = f"my_oauth_payload_onboarding:{key}"
@@ -89,6 +90,21 @@ async def get_oauth_payload_onboarding(key):
     if data:
         return json.loads(data)
     return None
+
+async def get_auth_payload(key):
+    redis = get_redis()
+    key = f"my_auth_payload_onboarding:{key}"
+    data = await redis.get(key)
+    if data:
+        return json.loads(data)
+    return None
+
+async def set_auth_payload(key,code,payload):
+    redis = get_redis()
+    key = f"my_auth_payload_onboarding:{key}:{code}"
+    ttl = 60*15
+    await redis.setex(key,ttl,json.dumps(payload))
+
     
 
 # async def store_refresh_token(user_id:int, refresh_token:str)->None:

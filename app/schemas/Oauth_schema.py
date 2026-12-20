@@ -18,11 +18,13 @@ class RefreshRequest(BaseModel):
 class OnboardingSetupOauth(BaseModel):
     username : name
     code : code_format
+class OnboardingSetupLocalAuth(BaseModel):
+    username : name
+    code : code_format
+    otp : OTP_code
 
 class UserSignUpRequest(BaseModel):
     email : EmailStr
-    username : name 
-    code : code_format
     password : password_format
 
 class UserOauthSignup(BaseModel):

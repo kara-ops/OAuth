@@ -122,7 +122,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
     else:
         return None
 
-async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str,code:str,db:Session):
+async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session)->:
 
     query = await db.execute(select(User).where(User.EMAIL==email_id))  #db search for user exist or not
 
@@ -130,80 +130,19 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,username:str
 
     if email:
         raise HTTPException(status_code=400,detail="Email already registered")
-
-    query = await db.execute(select(User).where(User.USERNAME==username, User.DESCRIMINATOR_CODE == code))
-
-    username_check = query.scalar_one_or_none()
-    
-    if username_check:
-        raise HTTPException(status_code=400,detail="Username already in use")
-    
-    create = User(
-        EMAIL = email_id,
-        USERNAME = username,
-        DESCRIMINATOR_CODE = code
-
-    )
-
-    db.add(create)
-    await db.flush()
-
     hash_pass = await run_in_threadpool(hash_password,password)
+    auth_payload = {"email":email_id,}
+                    "password": hash_pass
+    return auth_payload
 
-    expiry = c_plus_d(7) # current time + given days
+async def middleware_auth_signup(auth_payload:dict):
+    url_secret = code_gen.gen_url_token()   
+    otp_code = gen_code()
+    token_service.set_atuh_payload(code_gen.sha_hash(url_secret),code_gen.sha_hash(otp_code),auth_payload)
 
-    ua_parsed = user_agent_parse(user_agent)
     
-    uuid_code = get_uuid()
-
-    # create auth  tokens
-    access = create_access_token(create.ID,uuid_code)
-    refresh = create_refresh_token(create.ID,uuid_code)
-
-    hash_r = sha_hash(refresh)
-
-    add_s = UserSession(
-
-        SESSION_ID = uuid_code,
-        USER_ID = create.ID,
-
-        REFRESH_TOKEN_HASH = hash_r,
-
-        DEVICE_TYPE = ua_parsed["device_type"],
-        DEVICE_NAME = ua_parsed["device"],
-        BROWSER = ua_parsed["browser"],
-        OPERATING_SYSTEM = ua_parsed["os"],
-
-        IP_ADDRESS = ip,
-        USER_AGENT = user_agent,
-        
-        EXPIRES_AT = expiry
-        
-        )
-
-    db.add(add_s)
-
-    auth = UserAuth(
-        PROVIDER = "local",
-        USER_ID = create.ID,
-        HASHED_PASSWORD = hash_pass
-    )
-
-    try:
-        db.add(auth)
-
-        await db.commit()
-        await db.refresh(create)
-    except:
-        await db.rollback()
-        raise
 
 
-    stored_user = UserBaseModel.model_validate(create)
-
-    return {"refresh":refresh,
-            "access":access,
-            "user":stored_user}
 
 async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Session):
     query = await db.execute(select(User).where(User.EMAIL==email_id).options(joinedload(User.auth),joinedload(User.session)))
@@ -490,6 +429,81 @@ async def oauth_onboarding(username:str,code:str,oauth_payload:dict,user_agent:s
             "refresh":create_r,
             "access": create_a
         }
+
+async def local_signup_onboarding(username:str,code:str,auth_payload:dict,user_agent:str,ip:str,db:Session):
+    if auth_payload == None:
+        raise HTTPException(status_code=400,detail="Session expired try again!!")
+    
+    query = await db.execute(select(User).where(User.CODE==code,User.USERNAME==username))
+    check = query.scalar_one_or_none()
+    if check:
+        raise HTTPException(status_code=400,detail="Username already exists")
+    
+    user = User(
+        EMAIL = auth_payload["email"],
+        USERNAME = username,
+        DESCRIMINATOR_CODE = code
+    )
+
+    db.add(user)
+    db.flush()
+
+    hash_pass = auth_payload["password"]
+
+    user_auth = UserAuth(
+        HASHED_PASSWORD = hash_pass,
+        PROVIDER = "local",
+        USER_ID = user.ID
+    )
+
+    expiry = c_plus_d(7) # current time + given days
+
+    ua_parsed = user_agent_parse(user_agent)
+    
+    uuid_code = get_uuid()
+
+    # create auth  tokens
+    access = create_access_token(user.ID,uuid_code)
+    refresh = create_refresh_token(user.ID,uuid_code)
+
+    hash_r = sha_hash(refresh)
+
+    add_s = UserSession(
+
+        SESSION_ID = uuid_code,
+        USER_ID = user.ID,
+
+        REFRESH_TOKEN_HASH = hash_r,
+
+        DEVICE_TYPE = ua_parsed["device_type"],
+        DEVICE_NAME = ua_parsed["device"],
+        BROWSER = ua_parsed["browser"],
+        OPERATING_SYSTEM = ua_parsed["os"],
+
+        IP_ADDRESS = ip,
+        USER_AGENT = user_agent,
+        
+        EXPIRES_AT = expiry
+        
+        )
+    
+    db.add(add_s)
+    db.add(user_auth)
+    try:
+        await db.commit()
+        await db.refresh(user)
+        fixed_db = UserPublicResponse.model_validate(User)
+    except:
+        await db.rollback()
+        raise
+
+    return {"user":fixed_db,
+            "access":access,
+            "refresh":refresh}
+
+
+
+
 
 
     

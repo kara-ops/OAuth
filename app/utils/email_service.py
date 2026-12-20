@@ -33,3 +33,20 @@ def forgot_pass_mail(code:int,link:str):
     
 
     email: resend.Emails.SendResponse = resend.Emails.send(params)
+
+
+def signup_onboarding_verification_mail(code:int):
+    resend.api_key = settings.RESEND_API_KEY
+    params = {
+        "from" : settings.RESEND_FROM_EMAIL,
+        "to" : ["raneankush93@gmail.com"],
+        "subject" : "Email Verification",
+        "html": f"""
+        <p>Hello Ankush <p>
+        <p>Your SignUp verification code is: <b>{code}</b></p>
+        """
+        
+    }
+
+    email: resend.Emails.SendResponse = resend.Emails.send(params)
+    
