@@ -239,7 +239,7 @@ async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Sessio
         SESSION_ID = uuid_code,
         USER_ID = email.ID,
 
-        R_TOKEN_HASH = refresh_hash,
+        REFRESH_TOKEN_HASH = refresh_hash,
 
         DEVICE_TYPE = ua_parse["device_type"],
         DEVICE_NAME = ua_parse["device"],
