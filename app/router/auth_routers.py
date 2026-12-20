@@ -169,7 +169,7 @@ async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=
 
     ua = req.headers.get("User-Agent")
 
-    logger.info(f"User {user.EMAIL}:{ip}:{ua} attempting log into his account")
+    logger.info(f"User {user.email}:{ip}:{ua} attempting log into his account")
 
     login = await auth_service.login_l_user(ip,ua,user.email,user.password,db)
 
@@ -182,7 +182,7 @@ async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=
         secure=True
     )
 
-    logger.info(f"User {user.EMAIL}:{ip}:{ua}:{user.USERNAME}:{user.CODE} is trying to log into his account {user.EMAIL}:{login['user'].ID}")
+    logger.info(f"User {user.email}:{ip}:{ua}: is trying to log into his account {user.email}:{login['user'].ID}")
     return {"access_token":login["access"],"token_type":"bearer"}
 
 @router.post("/create-user")
