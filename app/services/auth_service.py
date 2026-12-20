@@ -133,12 +133,12 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session)-
     hash_pass = await run_in_threadpool(hash_password,password)
     auth_payload = {"email":email_id,}
                     "password": hash_pass
-    return auth_payload
 
-async def middleware_auth_signup(auth_payload:dict):
     url_secret = code_gen.gen_url_token()   
     otp_code = gen_code()
-    token_service.set_atuh_payload(code_gen.sha_hash(url_secret),code_gen.sha_hash(otp_code),auth_payload)
+    await token_service.set_auth_payload(code_gen.sha_hash(url_secret),code_gen.sha_hash(otp_code),auth_payload)
+    return {"url_secret":url_secret}
+
 
     
 

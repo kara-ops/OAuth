@@ -77,10 +77,10 @@ async def google_callback(request:Request,res:Response,code:str, db:Session = De
 
     if not get_or_create:
         redis_key = code_gen.gen_url_token()   
-        redirect_res =  RedirectResponse(url=f"{primary_frontend}/onboarding",status_code=302)
+        redirect_res =  RedirectResponse(url=f"{primary_frontend}/onboarding-signup-oauth",status_code=302)
         await token_service.set_oauth_payload_onboarding(user_info,code_gen.sha_hash(redis_key))
         redirect_res.set_cookie(
-            key="onboarding_setup",
+            key="onboarding_oauth_setup",
             value=redis_key,
             max_age=60*15,
             httponly=True,
@@ -189,32 +189,25 @@ async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=
 async def create_local_user(res:Response,req:Request,user:UserSignUpRequest,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="create_local_user"))):
 
 
-    #user ip address
-    ip =""
-    x_forwarded_for = req.headers.get("x-forwarded-for")
-    if x_forwarded_for:
-        ip = x_forwarded_for
-    else:
-        ip = req.client.host
-    
-    #user-agent
-
-    ua = req.headers.get("User-Agent")
-    
     logger.info(f"User {user.email}:{ip}:{ua} attempting to create account")
     #service call
     create = await auth_service.create_l_user(ip,ua,user.email,user.password,user.username,user.code,db)
+    
+    frontend_origins = [origin.strip() for origin in settings.FRONTEND_URL.split(",")]
+    primary_frontend = frontend_origins[0] if frontend_origins else "http://localhost:5173"
 
-    res.set_cookie(
-        key="refresh",
-        value=create["refresh"],
-        max_age=60*60*24*7,
-        samesite="none",
+    redirect_res = RedirectResponse(url=f"{primary_frontend}/onboarding-signup-auth",status_code=302)
+
+    redirect_res.set_cookie(
+        key="onboarding_auth_setup",
+        value=create["url_secret"],
+        max_age=60*15,
+        samesite="lax",
         httponly=True,
         secure=True
 
     )
-    return {"access_token":create["access"],"type":"bearer"}
+    return redirect_res
     
 
 
@@ -243,14 +236,14 @@ async def get_sessions(db:Session=Depends(get_db),user:dict=Depends(get_current_
     call = await auth_service.get_session(user["user"].ID,user["payload"]["sid"],db)
     return call
 
-@router.post("/onboarding")
+@router.post("/onboarding-signup-oauth")
 async def oauth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupOauth,db:Session=Depends(get_db)):
     x_forwarded_for = req.headers.get("x-forwarded-for")
     if x_forwarded_for:
         ip = x_forwarded_for.split(",")[0]
     else:
         ip = req.client.host 
-    key = req.cookies.get("onboarding_setup")
+    key = req.cookies.get("onboarding_oauth_setup")
     ua = req.headers.get("User-Agent")
     payload = await token_service.get_oauth_payload_onboarding(code_gen.sha_hash(key))
     result = await auth_service.oauth_onboarding(user.username,user.code,payload,ua,ip,db)
@@ -262,7 +255,30 @@ async def oauth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupO
         secure=True,
         samesite="lax"
     )
-    res.delete_cookie("onboarding_setup",secure=True,samesite="lax")
+    res.delete_cookie("onboarding_oauth_setup",secure=True,samesite="lax")
+    return {"access_token":result["access"], "token_type": "bearer"}
+
+@router.post("/onboarding-signup-auth")
+async def auth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupLocalAuth,db:Session=Depends(get_db)):
+    x_forwarded_for = req.headers.get("x-forwarded-for")
+    if x_forwarded_for:
+        ip = x_forwarded_for.split(",")[0]
+    else:
+        ip = req.client.host
+
+    key = req.cookies.get("onboarding_auth_setup")
+    ua = req.headers.get("User-Agent")
+    payload = await token_service.get_auth_payload(code_gen.sha_hash(key),code_gen.sha_hash(user.otp))
+    result = await auth_service.local_signup_onboarding(user.username,user.code,payload,ua,ip,db)
+    res.set_cookie(
+        key="refresh",
+        value=result["user"],
+        max_age=60*60*24*7,
+        httponly=True,
+        secure=True,
+        samesite="lax"
+    )
+    res.delete_cookie("onboarding_auth_setup",secure=True,samesite="lax")
     return {"access_token":result["access"], "token_type": "bearer"}
     
     
