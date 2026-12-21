@@ -328,9 +328,9 @@ async def refresh_token(r_token:str,db:Session):
     
     query = await db.execute(select(UserSession).where(UserSession.SESSION_ID==token["sid"]))
     store = query.scalar_one_or_none()
-    get = UserSessionModel.model_validate(store)
     if get is None:
         raise HTTPException(status_code=400,detail="Session not found")
+    get = UserSessionModel.model_validate(store)
     
     redis_set = await concurrent_first_request(token["sid"])
 
@@ -355,11 +355,12 @@ async def refresh_token(r_token:str,db:Session):
     new_r_hash = sha_hash(new_r)
     new_a = create_access_token(token["sub"],token["sid"])
 
-    get.REFRESH_TOKEN_HASH = new_r_hash
-    get.LAST_SEEN = current_time()
-    get.EXPIRES_AT = c_plus_d(7)
-    get.CREATED_AT = current_time()
+    store.REFRESH_TOKEN_HASH = new_r_hash
+    store.LAST_SEEN = current_time()
+    store.EXPIRES_AT = c_plus_d(7)
+    store.CREATED_AT = current_time()
     try:
+        db.add(store)
         await db.commit()
     except:
         await db.rollback()
