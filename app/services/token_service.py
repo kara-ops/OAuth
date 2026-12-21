@@ -99,7 +99,7 @@ async def get_auth_payload(hash_key:str,hash_code:str)->dict|None:
         return json.loads(data)
     return None
 
-async def set_auth_payload(hash_key:str,hash_code:str,hash_payload:dict)->None:
+async def set_auth_payload(hash_key:str,hash_code:str,payload:dict)->None:
     redis = get_redis()
     key = f"my_auth_payload_onboarding:{hash_key}:{hash_code}"
     ttl = 60*15

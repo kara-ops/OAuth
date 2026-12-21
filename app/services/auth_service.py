@@ -12,6 +12,7 @@ from app.utils.hashing import hash_password,verify_password
 from app.utils.code_gen import gen_code,gen_url_token,get_uuid,user_agent_parse,sha_hash
 from app.utils.email_service import forgot_pass_mail
 from app.utils.time_calc import c_plus_d,current_time
+from app.utils import code_gen
 
 
 from app.services.token_service import forgot_pass_key,get_forgot_pass_key,del_forgot_pass_key,concurrent_r_token,concurrent_first_request,get_concurrent_r_token,get_user_session,cache_user_session,delete_user_session
@@ -122,7 +123,7 @@ async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)
     else:
         return None
 
-async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session)->:
+async def create_l_user(email_id:str,password:str,db:Session)->dict:
 
     query = await db.execute(select(User).where(User.EMAIL==email_id))  #db search for user exist or not
 
@@ -131,11 +132,13 @@ async def create_l_user(ip,user_agent:str,email_id:str,password:str,db:Session)-
     if email:
         raise HTTPException(status_code=400,detail="Email already registered")
     hash_pass = await run_in_threadpool(hash_password,password)
-    auth_payload = {"email":email_id,}
+    auth_payload = {"email":email_id,
                     "password": hash_pass
+    }
 
     url_secret = code_gen.gen_url_token()   
     otp_code = gen_code()
+    print(otp_code)
     await token_service.set_auth_payload(code_gen.sha_hash(url_secret),code_gen.sha_hash(otp_code),auth_payload)
     return {"url_secret":url_secret}
 
@@ -434,7 +437,7 @@ async def local_signup_onboarding(username:str,code:str,auth_payload:dict,user_a
     if auth_payload == None:
         raise HTTPException(status_code=400,detail="Session expired try again!!")
     
-    query = await db.execute(select(User).where(User.CODE==code,User.USERNAME==username))
+    query = await db.execute(select(User).where(User.DESCRIMINATOR_CODE==code,User.USERNAME==username))
     check = query.scalar_one_or_none()
     if check:
         raise HTTPException(status_code=400,detail="Username already exists")
@@ -446,7 +449,7 @@ async def local_signup_onboarding(username:str,code:str,auth_payload:dict,user_a
     )
 
     db.add(user)
-    db.flush()
+    await db.flush()
 
     hash_pass = auth_payload["password"]
 
@@ -492,7 +495,7 @@ async def local_signup_onboarding(username:str,code:str,auth_payload:dict,user_a
     try:
         await db.commit()
         await db.refresh(user)
-        fixed_db = UserPublicResponse.model_validate(User)
+        fixed_db = UserPublicResponse.model_validate(user)
     except:
         await db.rollback()
         raise

@@ -17,7 +17,7 @@ from app.services import auth_service
 
 from app.models.user_model import User
 
-from app.schemas.Oauth_schema import OnboardingSetupOauth, UserSignUpRequest, RefreshRequest, TokenResponse, UserPublicResponse, UserLoginRequest, ResetPassword, ForgotPass, SetPassword, AddPassword
+from app.schemas.Oauth_schema import OnboardingSetupLocalAuth, OnboardingSetupOauth, UserSignUpRequest, RefreshRequest, TokenResponse, UserPublicResponse, UserLoginRequest, ResetPassword, ForgotPass, SetPassword, AddPassword
 
 from app.ratelimiter.app.dependency.tb_dependency import token_bucket_rate_limiter
 from app.ratelimiter.app.dependency.fw_rate_limit import fixed_window_rate_limiter
@@ -189,9 +189,9 @@ async def local_login(res:Response,req:Request,user:UserLoginRequest,db:Session=
 async def create_local_user(res:Response,req:Request,user:UserSignUpRequest,db:Session=Depends(get_db), _:None=Depends(sliding_window_rate_limiter(window=4,limit=1,rate_limit_ep="create_local_user"))):
 
 
-    logger.info(f"User {user.email}:{ip}:{ua} attempting to create account")
+    logger.info(f"User {user.email} attempting to create account")
     #service call
-    create = await auth_service.create_l_user(ip,ua,user.email,user.password,user.username,user.code,db)
+    create = await auth_service.create_l_user(user.email,user.password,db)
     
     frontend_origins = [origin.strip() for origin in settings.FRONTEND_URL.split(",")]
     primary_frontend = frontend_origins[0] if frontend_origins else "http://localhost:5173"
