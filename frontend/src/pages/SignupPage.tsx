@@ -4,20 +4,12 @@ import { AlertCircle } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Input } from '../components/Input';
 import { Button } from '../components/Button';
-import { IdentityInput } from '../components/IdentityInput';
 import { GoogleAuthButton } from '../components/GoogleAuthButton';
 import { useAuth } from '../context/AuthContext';
-import apiClient from '../api/apiClient';
-import {
-  extractErrorMessage,
-  formatDiscriminatorCode,
-  generateDiscriminatorTag,
-  isValidDiscriminatorCode,
-} from '../utils/identity';
+import { API_URL } from '../api/apiClient';
+import { formatFastApiDetail } from '../utils/identity';
 
 export const SignupPage: React.FC = () => {
-  const [username, setUsername] = useState('');
-  const [tag, setTag] = useState(() => generateDiscriminatorTag());
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -29,18 +21,6 @@ export const SignupPage: React.FC = () => {
     e.preventDefault();
     setError('');
 
-    const cleanUsername = username.trim();
-    if (cleanUsername.length < 1 || cleanUsername.length > 15) {
-      setError('Username must be between 1 and 15 characters.');
-      return;
-    }
-
-    const code = formatDiscriminatorCode(tag);
-    if (!isValidDiscriminatorCode(code)) {
-      setError('Choose a code with 4 lowercase letters or numbers.');
-      return;
-    }
-
     if (password.length < 8) {
       setError('Password must be at least 8 characters.');
       return;
@@ -48,16 +28,41 @@ export const SignupPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const res = await apiClient.post('/auth/create-user', {
-        username: cleanUsername,
-        code,
-        email: email.trim(),
-        password,
+      // redirect: 'manual' prevents cross-origin XHR/fetch redirect CORS failures while still committing Set-Cookie headers.
+      const res = await fetch(`${API_URL}/auth/create-user`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        redirect: 'manual',
+        body: JSON.stringify({
+          email: email.trim(),
+          password,
+        }),
       });
-      await login(res.data.access_token);
-      navigate('/dashboard');
-    } catch (err: unknown) {
-      setError(extractErrorMessage(err, 'Could not create account. Please try again.'));
+
+      if (res.type === 'opaqueredirect' || (res.status >= 300 && res.status < 400)) {
+        navigate('/onboarding-signup-auth');
+        return;
+      }
+
+      const data = (await res.json().catch(() => null)) as {
+        access_token?: string;
+        detail?: unknown;
+      } | null;
+
+      if (res.ok) {
+        if (data?.access_token) {
+          await login(data.access_token);
+          navigate('/dashboard');
+        } else {
+          navigate('/onboarding-signup-auth');
+        }
+        return;
+      }
+
+      setError(formatFastApiDetail(data?.detail, 'Could not create account. Please try again.'));
+    } catch {
+      setError('Could not create account. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -68,26 +73,17 @@ export const SignupPage: React.FC = () => {
       <Card>
         <div className="auth-header">
           <h1 className="auth-title">Create your account</h1>
-          <p className="auth-subtitle">
-            Choose a username and a short code for your profile.
-          </p>
+          <p className="auth-subtitle">Enter your email and password to get started.</p>
         </div>
 
         <form onSubmit={handleSignup} className="form-stack">
-          <IdentityInput
-            username={username}
-            tag={tag}
-            onUsernameChange={setUsername}
-            onTagChange={setTag}
-            autoFocus
-          />
-
           <Input
             label="Email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            autoFocus
             autoComplete="email"
             placeholder="name@company.com"
           />
@@ -113,7 +109,7 @@ export const SignupPage: React.FC = () => {
           )}
 
           <Button type="submit" fullWidth isLoading={loading}>
-            Create account
+            Continue
           </Button>
         </form>
 

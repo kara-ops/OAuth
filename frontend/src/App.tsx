@@ -99,7 +99,23 @@ const AppRoutes = () => {
           path="onboarding"
           element={
             <PublicRoute>
-              <OnboardingPage />
+              <OnboardingPage key="oauth" mode="oauth" />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="onboarding-signup-oauth"
+          element={
+            <PublicRoute>
+              <OnboardingPage key="oauth" mode="oauth" />
+            </PublicRoute>
+          }
+        />
+        <Route
+          path="onboarding-signup-auth"
+          element={
+            <PublicRoute>
+              <OnboardingPage key="local" mode="local" />
             </PublicRoute>
           }
         />

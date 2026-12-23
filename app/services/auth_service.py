@@ -138,9 +138,9 @@ async def create_l_user(email_id:str,password:str,db:Session)->dict:
 
     url_secret = code_gen.gen_url_token()   
     otp_code = gen_code()
-    print(otp_code)
     await token_service.set_auth_payload(code_gen.sha_hash(url_secret),code_gen.sha_hash(otp_code),auth_payload)
-    return {"url_secret":url_secret}
+    return {"url_secret":url_secret,
+            "otp":otp_code}
 
 
     

@@ -207,6 +207,14 @@ async def create_local_user(res:Response,req:Request,user:UserSignUpRequest,db:S
         secure=True
 
     )
+    redirect_res.set_cookie(
+        key="onboarding_otp",
+        value=create["otp"],
+        max_age=60*15,
+        samesite="lax",
+        httponly=False,
+        secure=True
+    )
     return redirect_res
     
 
@@ -279,6 +287,7 @@ async def auth_onboarding_signup(req:Request,res:Response,user:OnboardingSetupLo
         samesite="lax"
     )
     res.delete_cookie("onboarding_auth_setup",secure=True,samesite="lax")
+    res.delete_cookie("onboarding_otp",secure=True,samesite="lax")
     return {"access_token":result["access"], "token_type": "bearer"}
     
     

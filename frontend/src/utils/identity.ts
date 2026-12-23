@@ -31,28 +31,35 @@ export function isValidDiscriminatorCode(code: string): boolean {
 }
 
 /**
+ * Formats a FastAPI `detail` payload (string or validation error list) into a single message.
+ */
+export function formatFastApiDetail(detail: unknown, fallback: string): string {
+  if (typeof detail === 'string' && detail.trim()) {
+    return detail;
+  }
+  if (Array.isArray(detail) && detail.length > 0) {
+    const messages = detail
+      .map((item) => {
+        if (typeof item === 'object' && item !== null && 'msg' in item) {
+          return String((item as { msg: unknown }).msg);
+        }
+        return null;
+      })
+      .filter((m): m is string => Boolean(m));
+    if (messages.length > 0) {
+      return messages.join(' · ');
+    }
+  }
+  return fallback;
+}
+
+/**
  * Extracts a human-readable error message from FastAPI/Axios responses.
  */
 export function extractErrorMessage(err: unknown, fallback: string): string {
   if (typeof err === 'object' && err !== null && 'response' in err) {
     const response = (err as { response?: { data?: { detail?: unknown } } }).response;
-    const detail = response?.data?.detail;
-    if (typeof detail === 'string' && detail.trim()) {
-      return detail;
-    }
-    if (Array.isArray(detail) && detail.length > 0) {
-      const messages = detail
-        .map((item) => {
-          if (typeof item === 'object' && item !== null && 'msg' in item) {
-            return String((item as { msg: unknown }).msg);
-          }
-          return null;
-        })
-        .filter((m): m is string => Boolean(m));
-      if (messages.length > 0) {
-        return messages.join(' · ');
-      }
-    }
+    return formatFastApiDetail(response?.data?.detail, fallback);
   }
   return fallback;
 }
