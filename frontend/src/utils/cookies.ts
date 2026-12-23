@@ -39,3 +39,13 @@ export function sanitizeOtpCode(raw: string): string {
 export function isValidOtpCode(code: string): boolean {
   return /^[A-Z0-9]{6}$/.test(code);
 }
+
+/**
+ * Deletes a non-HttpOnly cookie by expiring it immediately.
+ */
+export function deleteCookie(name: string): void {
+  if (typeof document === 'undefined') {
+    return;
+  }
+  document.cookie = `${name}=; Path=/; Max-Age=0; SameSite=Lax`;
+}

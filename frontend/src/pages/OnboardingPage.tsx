@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, Copy, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ShieldCheck } from 'lucide-react';
 import { Card } from '../components/Card';
 import { Input } from '../components/Input';
 import { Button } from '../components/Button';
@@ -14,7 +14,7 @@ import {
   isValidDiscriminatorCode,
 } from '../utils/identity';
 import {
-  getCookie,
+  deleteCookie,
   isValidOtpCode,
   ONBOARDING_COOKIE_NAME,
   sanitizeOtpCode,
@@ -28,32 +28,11 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode = 'oauth' }
   const isLocal = mode === 'local';
   const [username, setUsername] = useState('');
   const [tag, setTag] = useState(() => generateDiscriminatorTag());
-  const [cookieValue] = useState<string | null>(() =>
-    isLocal ? getCookie(ONBOARDING_COOKIE_NAME) : null
-  );
-  const [otp, setOtp] = useState(() => {
-    if (!isLocal) return '';
-    const value = getCookie(ONBOARDING_COOKIE_NAME);
-    if (!value) return '';
-    const normalized = sanitizeOtpCode(value);
-    return isValidOtpCode(normalized) ? normalized : '';
-  });
-  const [copied, setCopied] = useState(false);
+  const [otp, setOtp] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
-
-  const handleCopyCookie = async () => {
-    if (!cookieValue) return;
-    try {
-      await navigator.clipboard.writeText(cookieValue);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
-    }
-  };
 
   const handleCompleteOnboarding = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -92,6 +71,10 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode = 'oauth' }
         return;
       }
 
+      if (isLocal) {
+        deleteCookie(ONBOARDING_COOKIE_NAME);
+      }
+
       await login(accessToken);
       navigate('/dashboard', { replace: true });
     } catch (err: unknown) {
@@ -104,10 +87,10 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode = 'oauth' }
   };
 
   return (
-    <div className="auth-stage">
-      <Card>
+    <div className={`auth-stage ${isLocal ? 'auth-stage--wide' : ''}`.trim()}>
+      <Card className={isLocal ? 'card--spacious' : ''}>
         <div className="auth-header">
-          <div style={{ marginBottom: '0.75rem' }}>
+          <div style={{ marginBottom: '0.875rem' }}>
             <span className="status-pill">
               {isLocal ? (
                 <>
@@ -151,33 +134,12 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode = 'oauth' }
           </h1>
           <p className="auth-subtitle">
             {isLocal
-              ? 'Verify your code and choose a username and code for your profile.'
+              ? 'Choose a username, pick a short code, and enter the verification code from the notification above.'
               : 'Choose the username and code people can use to find your profile.'}
           </p>
         </div>
 
         <form onSubmit={handleCompleteOnboarding} className="form-stack">
-          {isLocal && cookieValue && (
-            <div className="cookie-banner" role="status" aria-live="polite">
-              <div className="cookie-banner-meta">
-                <span className="cookie-banner-label">Verification code</span>
-                <span className="cookie-banner-key">{ONBOARDING_COOKIE_NAME}</span>
-              </div>
-              <div className="cookie-banner-value-row">
-                <code className="cookie-banner-value">{cookieValue}</code>
-                <button
-                  type="button"
-                  className="cookie-copy-btn"
-                  onClick={handleCopyCookie}
-                  title={copied ? 'Copied!' : 'Copy value'}
-                  aria-label={copied ? 'Copied value' : 'Copy value'}
-                >
-                  {copied ? <Check size={14} color="#15803d" /> : <Copy size={14} />}
-                </button>
-              </div>
-            </div>
-          )}
-
           <IdentityInput
             username={username}
             tag={tag}
@@ -200,7 +162,7 @@ export const OnboardingPage: React.FC<OnboardingPageProps> = ({ mode = 'oauth' }
               spellCheck={false}
               autoCapitalize="characters"
               autoComplete="one-time-code"
-              placeholder="A1B2C3"
+              placeholder="Enter 6-character code"
             />
           )}
 
