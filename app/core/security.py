@@ -56,32 +56,7 @@ def create_refresh_token(user_id:int,sid:str)->str:
 
 async def decode_token_r(token:str,db:Session)->dict:
     try:
-        payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
-    except ExpiredSignatureError:
-        expired_payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
-        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
-        expired_payload.get("sub"),
-        expired_payload.get("sid"),
-        expired_payload.get("iat"),
-        expired_payload.get("exp"),
-        expired_payload.get("jti"),)
-        raise HTTPException(
-            status_code = 401, detail = "Invalid or Expired Token"
-        )
-    except JWTError:
-        logger.warning(f"Unable to decode the refresh token {token}")
-        raise HTTPException(
-            status_code = 401, detail = "Invalid or Expired Token"
-        )
-    
-    if payload["type"] != "refresh":
-        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is invalid",
-        expired_payload.get("sub"),
-        expired_payload.get("sid"),
-        expired_payload.get("iat"),
-        expired_payload.get("exp"),
-        expired_payload.get("jti"),)        
-        raise HTTPException(status_code=400,detail="Invalid token")
+        payload = decode_refresh_token_jwt(token)
     
     query = await db.execute(select(UserSession).where(UserSession.SESSION_ID==payload["sid"]))
     store = query.scalar_one_or_none()
@@ -105,20 +80,54 @@ def decode_token(token:str)->dict:
     try:
         payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
     except ExpiredSignatureError:
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)
         raise HTTPException(status_code=401,detail="Invalid or Expired token")
     except JWTError:
         raise HTTPException(status_code=401,detail="Invalid or Expired token")
 
     if payload["type"] != "access":
-        raise HTTPException(status_code=400,detail='Invalid token')
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)
+        raise HTTPException(status_code=400,detail="Invalid token")
+    
+    if not payload["sid"] or not payload["sub"] or not payload["jti"]:
+        raise HTTPException(status_code=401,detail="Invalid token")
+
     return payload
 
 
-
-
+def decode_refresh_token_jwt(token:str)->dict:
+    try:
+        payload = jwt.decode(token,settings.SECRET_KEY,algorithms=[settings.ALGORITHM])
+    except ExpiredSignatureError:
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)
+        raise HTTPException(status_code=401,detail="Invalid or Expired token")
+    except JWTError:
+        raise HTTPException(status_code=401,detail="Invalid or Expired token")
     
-    
+    if payload["type"] != "refresh":
+        logger.warning("Refresh token of user : %s : session_id : %s : iat : %s : exp : %s : jti : %s is expired",
+        expired_payload.get("sub"),
+        expired_payload.get("sid"),
+        expired_payload.get("iat"),
+        expired_payload.get("exp"),
+        expired_payload.get("jti"),)
 
-
-
-
+        raise HTTPException(status_code=400,detail="Invalid token")
+    if not payload["sid"] or not payload["sub"] or not payload["jti"]:
+        raise HTTPException(status_code=401,detail="Invalid token")
+    return payload

@@ -1,8 +1,12 @@
 from app.database.redis import get_redis
 import json
+from pathlib import Path
+import asyncio
+from uuid import uuid4
+from weakref import WeakKeyDictionary
 
 
-    
+# forgot password, for user_id    
 async def forgot_pass_key(token:str,user_id:int,code:str):
     redis = get_redis()
     ttl = 60*8
@@ -19,6 +23,9 @@ async def del_forgot_pass_key(token:str,code:str):
     key = f"reset:{token}:{code}"
     await redis.delete(key)
 
+
+
+# Concurrent refresh token race condition
 async def concurrent_first_request(sid):
     redis = get_redis()
     key = f"concurrent_refresh:{sid}"
@@ -42,7 +49,7 @@ async def get_concurrent_r_token(sid):
         return json.loads(data)
     return None
 
-
+# Caching User Profile
 async def get_user(user_id:int):
     key = f"get_my_profile:{user_id}"
     redis = get_redis()
@@ -58,6 +65,7 @@ async def cache_my_user(user_id:int,user_data:str):
     await redis.setex(key,ttl,user_data.model_dump_json())
 
 
+# Caching User Login session
 async def get_user_session(user_id:int,session_id:int):
     redis = get_redis()
     key = f"get_my_session:{user_id}:{session_id}"
@@ -77,6 +85,7 @@ async def delete_user_session(user_id:int,session_id:str):
     key = f"get_my_session:{user_id}:{session_id}"
     await redis.delete(key)
 
+# Onboarding temporary payload storage
 async def set_oauth_payload_onboarding(payload,key):
     redis = get_redis()
     key = f"my_oauth_payload_onboarding:{key}"
