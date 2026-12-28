@@ -322,53 +322,6 @@ async def get_session(user_id:int,session_id:str,db:Session):
     await cache_user_session(user_id,session_id,session)
     return session
 
-async def refresh_token(r_token:str,db:Session):
-    token = await decode_token_r(r_token,db)
-
-    
-    query = await db.execute(select(UserSession).where(UserSession.SESSION_ID==token["sid"]))
-    store = query.scalar_one_or_none()
-    if get is None:
-        raise HTTPException(status_code=400,detail="Session not found")
-    get = UserSessionModel.model_validate(store)
-    
-    redis_set = await concurrent_first_request(token["sid"])
-
-    if redis_set == True:
-        pass    
-    else:
-        for i in range(200):
-            call_redis = await get_concurrent_r_token(token["sid"])
-            if call_redis and call_redis["status"] == "done":
-                return {"access":call_redis["access"],
-                        "refresh":call_redis["refresh"],
-                        "sub":token["sub"]
-                        }
-            await asyncio.sleep(0.05)
-        raise HTTPException(status_code=500,detail="refresh_timedout")
-
-
-    
-
-    
-    new_r = create_refresh_token(token["sub"],token["sid"])
-    new_r_hash = sha_hash(new_r)
-    new_a = create_access_token(token["sub"],token["sid"])
-
-    store.REFRESH_TOKEN_HASH = new_r_hash
-    store.LAST_SEEN = current_time()
-    store.EXPIRES_AT = c_plus_d(7)
-    store.CREATED_AT = current_time()
-    try:
-        db.add(store)
-        await db.commit()
-    except:
-        await db.rollback()
-        raise
-    await concurrent_r_token(token["sid"],new_a,new_r)
-    return {"refresh":new_r,
-            "access":new_a,
-            "sub":token["sub"]}
     
 async def oauth_onboarding(username:str,code:str,oauth_payload:dict,user_agent:str,ip:str,db:Session):
     if oauth_payload==None:

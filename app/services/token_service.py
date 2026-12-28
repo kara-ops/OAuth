@@ -26,28 +26,116 @@ async def del_forgot_pass_key(token:str,code:str):
 
 
 # Concurrent refresh token race condition
-async def concurrent_first_request(sid):
-    redis = get_redis()
-    key = f"concurrent_refresh:{sid}"
-    value = {"status":"refreshing"}
-    return await redis.set(key,json.dumps(value),10,nx=True)
 
-async def concurrent_r_token(sid,a_token:str,r_token:str):
-    redis = get_redis()
-    key = f"concurrent_refresh:{sid}"
-    value = {"status":"done",
-             "access":a_token,
-             "refresh":r_token}
-    await redis.set(key,json.dumps(value),10)
+REFRESH_LOCK_TLL_S = 5
+REFRESH_GRACE_LOCK_TTL_S = 10
+REFRESH_WAIT_TIMEOUT_S = 5
+
+def _refresh_lock_key(jti:str)->str:
+    return f"refresh:lock:{jti}"
+
+def _refresh_grace_lock_key(jti:str)->str:
+    return f"refresh:grace:{jti}"
+
+def _refresh_channel_key(jti:str)->str:
+    return f"refresh:channel:{jti}"
+
+_SCRIPT_PATH = Path(__file__).resolve().parent.parent / 'ratelimiter' / 'app' / 'scripts' / 'release_lock.lua'.read_text(encoding="utf-8")
+_RELEASE_SCRIP: WeakKeyDictionary=WeakKeyDictionary()
 
 
-async def get_concurrent_r_token(sid):
+async def _get_release_scripe(redis):
+    try:
+        script = _RELEASE_SCRIPT.get(redis)
+        if script is None:
+            script = redis.register_script(_SCRIPT_PATH)
+            _RELEASE_SCRIP[redis] = script
+    except TypeError:
+        redis.register_script(_SCRIPT_PATH)
+        
+
+
+
+
+async def aquire_refresh_token_lock(jti:str, ttl:REFRESH_LOCK_TTL_S)->str|None:
+    owner_id = uuid(uuid4)
+    call = await redis.set(_refresh_lock_key(jti), owner_id, ex=ttl, nx=True)
+    if call:
+        return owner_id
+    return None
+
+
+
+async def release_refresh_lock(jti:str, owner_id:str)-> bool:
     redis = get_redis()
-    key = f"concurrent_refresh:{sid}"
-    data = await redis.get(key)
+    released_lock = await _SCRIPT_PATH(keys=[_refresh_lock_key(jti)], args=[owner_id])
+    return released_lock == 1
+
+async def is_refresh_lock_active(jti:str)->bool:
+    redis = get_redis()
+    return await redis.exists(_refresh_lock_key(jti))
+
+async def set_refresh_grace(jti:str, access_token:str, refresh_token:str, sub:str, ttl: int=REFRESH_GRACE_LOCK_TTL_S)->None:
+    payload = {
+        "access":access_token,
+        "refresh":refresh_token,
+        "sub":str(sub)
+    }
+    await redis.setex(_refresh_grace_lock_key(jti), ttl, json.dumps(payload))
+
+async def get_refresh_grace(jti: str)->dict|None:
+    redis = get_redis()
+    data = redis.get(_refresh_grace_lock_key(jti))
     if data:
         return json.loads(data)
     return None
+
+async def publish_refresh_event(jti:str,event:str)->None:
+    await redis.publish(_refresh_channel_key(jti),event)
+
+
+async def wait_for_refresh_event(jti:str, timeout:float=REFRESH_WAIT_TIMEOUT_S)->tuple[str, dict|None]:
+    redis = get_redis()
+    channel = _refresh_channel_key(jti)
+    pubsub = redis.pubsub()
+    await pubsub.subscribe(channle)
+
+    loop = asyncio.get_running_loop() 
+    deadline = loop.time() + timeout
+
+    try:
+        while True:
+            remaining = deadline - loop.time()
+            if remaining <= 0:
+                break
+                
+        msg = await pubsub.get_message(ignore_subscribe_message=False,
+                                        timeout=remaining,)
+        if msg is None:
+            continue
+
+        msg_type = msg.get("type")
+        if msg_type == "subscribe":
+
+            grace = await get_refresh_grace(jti)
+            
+            if grace is not None:
+                return ("done",grace)
+
+            if not await is_refresh_lock_active(jti):
+                grace = await get_refresh_grace(jti)
+                if grace is not None:
+                    return ("done", grace)
+                return ("missing", None)
+                continue
+                
+
+        
+        
+
+    
+
+
 
 # Caching User Profile
 async def get_user(user_id:int):
