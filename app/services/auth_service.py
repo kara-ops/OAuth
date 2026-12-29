@@ -6,6 +6,13 @@ from sqlalchemy import select,update
 from sqlalchemy.orm import joinedload
 import asyncio
 
+from uuid import UUID
+from datetime import datetime, timezone
+
+from app.database.postgres import AsyncSessionlocal
+
+from app.core.config import settings
+
 from app.schemas.Oauth_schema import UserPublicResponse, UserSignUpRequest, UserAuthModel,UserSessionModel,UserBaseModel,GetSession,UserAndAuthModel
 
 from app.utils.hashing import hash_password,verify_password
@@ -14,11 +21,10 @@ from app.utils.email_service import forgot_pass_mail
 from app.utils.time_calc import c_plus_d,current_time
 from app.utils import code_gen
 
-
 from app.services.token_service import forgot_pass_key,get_forgot_pass_key,del_forgot_pass_key,concurrent_r_token,concurrent_first_request,get_concurrent_r_token,get_user_session,cache_user_session,delete_user_session
 from app.services import token_service
 
-from app.core.security import create_access_token,create_refresh_token,decode_token,decode_token_r
+from app.core.security import create_access_token,create_refresh_token,decode_token,decode_refresh_token_jwt
 
 from starlette.concurrency import run_in_threadpool
 
@@ -27,6 +33,58 @@ from time import perf_counter
 import logging
 
 logger = logging.getLogger(__name__)
+
+_inflight_refreshes: dict[str, asyncio.Task[dict]] = {}
+
+def _on_refresh_task_done(jti:str,task:asyncio.Task[dict])-> None:
+    if _inflight_refreshes.get(jti) is task:
+        _inflight_refreshes.pop(jti,None)
+    if not task.cancelled():
+        task.exception()
+
+async def _safe_publish(jti:str, event:str)-> None:
+    try:
+        await token_service.publish_refresh_event(jti,event)
+    except Exception:
+        logger.exception("Failed publishing refresh event=%s for jti=%s", event, jti)
+
+async def _safe_release_lock(jti:str, owner_id:str)-> None:
+    try:
+        token_service.release_refresh_lock(jti,owner_id)
+    except Exception:
+        logger.exception("Failed releasing refresh lock for jti=%s", jti)
+        
+async def _rotate_with_session(r_token:str, token:dict, db:Session)-> tuple(dict,bool):
+    sid_uuid = UUID(str(token["sid"]))
+    jti = str(token["jti"])
+    now = current_time()
+    new_exp = c_plus_d(7)
+    new_r = create_refresh_token(token["sub"],token["sid"])
+    new_r_hash = sha_hash(new_r)
+    new_a = create_access_token(token["sub"],token["sid"])
+    old_hash = sha_hash(r_token)
+
+    query = db.execute(update(Usersession).where(UserSession.SESSION_ID==sid_uuid,UserSession.REFRESH_TOKEN_HASH==old_hash,UserSession.EXPIRES_AT > now,UserSession.REVOKED_AT.is_(None),).values(REFRESH_TOKEN_HASH=new_r_hash,EXPIRES_AT=new_exp,LAST_SEEN=now,).returning(UserSession.ID))
+
+    check = query.scalar_one_or_none()
+
+    if check is not None:
+        try:
+            await db.commit()
+        except Exception:
+            await db.rollback()
+            raise
+        return {"access":new_a,
+                "refresh":new_r,}
+                "sub": str(token["sub"])
+
+
+
+
+
+
+
+
 
 
 async def get_or_create_user(db:Session, google_user:dict,ip:str,user_agent:str)->dict:
@@ -142,11 +200,6 @@ async def create_l_user(email_id:str,password:str,db:Session)->dict:
     return {"url_secret":url_secret,
             "otp":otp_code}
 
-
-    
-
-
-
 async def login_l_user(ip:str,user_agent:str,email_id:str,password:str,db:Session):
     query = await db.execute(select(User).where(User.EMAIL==email_id).options(joinedload(User.auth),joinedload(User.session)))
     store = query.unique().scalar_one_or_none()
@@ -253,8 +306,6 @@ async def forgot_password(email:str,db:Session):
 
     return {"If an account exists, we've sent you instructions"}
 
-
-
 async def new_password(code:str,password:str,db:Session,token:str):
     user_id = get_forgot_pass_key(token,code)
     if user_id is None:
@@ -277,7 +328,6 @@ async def new_password(code:str,password:str,db:Session,token:str):
         raise
     
     return {"Password changed successfully"}
-
 
 # add password to existing google email
 async def add_password(user_id:int,password:str,db:Session):
@@ -322,7 +372,6 @@ async def get_session(user_id:int,session_id:str,db:Session):
     await cache_user_session(user_id,session_id,session)
     return session
 
-    
 async def oauth_onboarding(username:str,code:str,oauth_payload:dict,user_agent:str,ip:str,db:Session):
     if oauth_payload==None:
         raise HTTPException(status_code=400,detail="Session expired try again!")
