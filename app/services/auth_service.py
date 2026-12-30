@@ -77,6 +77,15 @@ async def _rotate_with_session(r_token:str, token:dict, db:Session)-> tuple(dict
         return {"access":new_a,
                 "refresh":new_r,}
                 "sub": str(token["sub"])
+    
+    await db.rollback()
+
+    grace = token_service.get_refresh_grace(jti)
+    if grace is not None:
+        return grace, False
+    if 
+    
+
 
 
 
