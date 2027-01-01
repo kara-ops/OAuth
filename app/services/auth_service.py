@@ -83,7 +83,17 @@ async def _rotate_with_session(r_token:str, token:dict, db:Session)-> tuple(dict
     grace = token_service.get_refresh_grace(jti)
     if grace is not None:
         return grace, False
-    if 
+     
+    row_res = await db.execute(select(UserSession.REVOKED_AT,UserSession.EXPIRES_AT,UserSession.LAST_SEEN).where(UserSession.SESSION_ID==sid_uuid))
+
+    res = row_res.one_or_none()
+
+    if res is None or res.REVOKED_AT is not None:
+        raise HTTPException(status_code=401,detail="Invalid or Expired Token")
+
+
+
+
     
 
 
